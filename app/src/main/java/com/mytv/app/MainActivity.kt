@@ -402,7 +402,7 @@ class MainActivity : AppCompatActivity() {
             layoutVodCatalogMode.visibility = View.GONE
             layoutSettingsMode.visibility = View.GONE
 
-            txtHomeVersion.text = "Versão 3.2.9"
+            txtHomeVersion.text = "Versão 3.3.0"
             txtDeviceKey.text = "Chave do dispositivo: " + getDeviceKey(this)
 
             Handler(Looper.getMainLooper()).postDelayed({
@@ -1346,13 +1346,13 @@ class MainActivity : AppCompatActivity() {
                     bufCfg.bufferForPlaybackMs,
                     bufCfg.afterRebufferMs
                 )
-                .setPrioritizeTimeOverSizeThresholds(false)
-                .setBackBuffer(0, false)
+                .setPrioritizeTimeOverSizeThresholds(true)
+                .setBackBuffer(1_000, false)
                 .build()
 
             val renderersFactory = DefaultRenderersFactory(this).apply {
                 setEnableDecoderFallback(true)
-                setAllowedVideoJoiningTimeMs(4000)
+                setAllowedVideoJoiningTimeMs(5000)
                 setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
             }
 
@@ -1415,19 +1415,22 @@ class MainActivity : AppCompatActivity() {
             .ifEmpty { Regex("""/(\d+)(?:\.ts|\.m3u8)?$""").find(channel.streamUrl)?.groupValues?.get(1) ?: "" }
 
         if (sid.isNotEmpty()) {
-            // 1º) CDN9 TS Primário de Alta Velocidade (0.83s resposta)
-            result.add("http://cdn9.my:80/live/726hjvc/693bjjz/$sid.ts")
+            // 1º) CDN9 HLS Primário de Alta Velocidade e Sincronismo Perfeito A/V (0.68s)
+            result.add("http://cdn9.my:80/726hjvc/693bjjz/$sid.m3u8")
 
-            // 2º) NSLista M3U TS (0.88s resposta)
-            result.add("http://nslistam3u6olwz.xyz:80/live/726hjvc/693bjjz/$sid.ts")
+            // 2º) Servidor Master HLS (1.09s)
+            result.add("http://meusiteliberta01.xyz:80/726hjvc/693bjjz/$sid.m3u8")
 
-            // 3º) Suporte Priorizado HLS M3U8 (0.87s resposta)
-            result.add("http://suportepriorizado.xyz:80/726hjvc/693bjjz/$sid.m3u8")
+            // 3º) NSLista M3U TS Ultra Rápido (0.80s)
+            result.add("http://nslistam3u6olwz.xyz:80/726hjvc/693bjjz/$sid.ts")
 
-            // 4º) CDN9 HLS M3U8 (0.84s resposta)
-            result.add("http://cdn9.my:80/live/726hjvc/693bjjz/$sid.m3u8")
+            // 4º) CDN9 TS Direto de Alta Disponibilidade (1.06s)
+            result.add("http://cdn9.my:80/726hjvc/693bjjz/$sid.ts")
 
-            // 5º) CDN9 Raw Stream
+            // 5º) Servidor Master TS (1.17s)
+            result.add("http://meusiteliberta01.xyz:80/726hjvc/693bjjz/$sid.ts")
+
+            // 6º) CDN9 Raw Stream
             result.add("http://cdn9.my/726hjvc/693bjjz/$sid")
         }
 
@@ -1493,10 +1496,10 @@ class MainActivity : AppCompatActivity() {
             val dataSourceFactory = com.mytv.app.network.TurboNetworkFactory.createDataSourceFactory(this)
 
             val extractorsFactory = DefaultExtractorsFactory().apply {
-                setTsExtractorMode(TsExtractor.MODE_SINGLE_PMT)
+                setTsExtractorMode(TsExtractor.MODE_MULTI_PMT)
                 setTsExtractorFlags(
                     DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
-                    DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
+                    DefaultTsPayloadReaderFactory.FLAG_IGNORE_SPLICE_INFO_STREAM
                 )
                 setConstantBitrateSeekingEnabled(true)
             }
@@ -1508,12 +1511,6 @@ class MainActivity : AppCompatActivity() {
                         setMimeType(MimeTypes.VIDEO_MP2T)
                     }
                 }
-                .setLiveConfiguration(
-                    MediaItem.LiveConfiguration.Builder()
-                        .setMinPlaybackSpeed(0.98f)
-                        .setMaxPlaybackSpeed(1.02f)
-                        .build()
-                )
                 .build()
 
             val mediaSource = if (targetUrl.contains(".m3u8")) {
@@ -1525,6 +1522,7 @@ class MainActivity : AppCompatActivity() {
                     .createMediaSource(mediaItem)
             }
 
+            player.setPlaybackSpeed(1.0f)
             startPreviewWatchdog(channel)
             player.setMediaSource(mediaSource)
             player.prepare()

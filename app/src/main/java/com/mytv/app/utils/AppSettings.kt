@@ -37,9 +37,9 @@ object AppSettings {
 
     fun getBufferConfig(context: Context): BufferConfig {
         return when (getBufferMode(context)) {
-            BUFFER_FAST -> BufferConfig(10_000, 25_000, 300, 1_000)
-            BUFFER_STABLE -> BufferConfig(25_000, 60_000, 600, 2_000)
-            else -> BufferConfig(15_000, 45_000, 400, 1_500) // BALANCED (Modo Netflix / UniTV)
+            BUFFER_FAST -> BufferConfig(8_000, 20_000, 1_200, 2_000)
+            BUFFER_STABLE -> BufferConfig(25_000, 50_000, 2_500, 3_500)
+            else -> BufferConfig(15_000, 35_000, 1_800, 2_500) // BALANCED (Modo Netflix / UniTV)
         }
     }
 
@@ -59,9 +59,9 @@ object AppSettings {
 
     fun getBufferLabel(mode: String): String {
         return when (mode) {
-            BUFFER_FAST -> "Rápido (10s)"
-            BUFFER_STABLE -> "Anti-Travamento (35s-65s)"
-            else -> "Equilibrado (20s-45s)"
+            BUFFER_FAST -> "Rápido (8s-20s)"
+            BUFFER_STABLE -> "Anti-Travamento Profundo (25s-50s)"
+            else -> "Equilibrado (15s-35s)"
         }
     }
 

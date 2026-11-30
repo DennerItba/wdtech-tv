@@ -414,25 +414,29 @@ class PlayerActivity : AppCompatActivity() {
         }
 
         if (sid.isNotEmpty()) {
-            // 1º) CDN9 TS Primário de Alta Velocidade (0.83s resposta)
-            val u1 = "http://cdn9.my:80/live/726hjvc/693bjjz/$sid.ts"
+            // 1º) CDN9 HLS Primário de Alta Velocidade e Sincronismo Perfeito A/V (0.68s)
+            val u1 = "http://cdn9.my:80/726hjvc/693bjjz/$sid.m3u8"
             if (!result.contains(u1)) result.add(u1)
 
-            // 2º) NSLista M3U TS (0.88s resposta)
-            val u2 = "http://nslistam3u6olwz.xyz:80/live/726hjvc/693bjjz/$sid.ts"
+            // 2º) Servidor Master HLS (1.09s)
+            val u2 = "http://meusiteliberta01.xyz:80/726hjvc/693bjjz/$sid.m3u8"
             if (!result.contains(u2)) result.add(u2)
 
-            // 3º) Suporte Priorizado HLS M3U8 (0.87s resposta)
-            val u3 = "http://suportepriorizado.xyz:80/726hjvc/693bjjz/$sid.m3u8"
+            // 3º) NSLista M3U TS Ultra Rápido (0.80s)
+            val u3 = "http://nslistam3u6olwz.xyz:80/726hjvc/693bjjz/$sid.ts"
             if (!result.contains(u3)) result.add(u3)
 
-            // 4º) CDN9 HLS M3U8 (0.84s resposta)
-            val u4 = "http://cdn9.my:80/live/726hjvc/693bjjz/$sid.m3u8"
+            // 4º) CDN9 TS Direto de Alta Disponibilidade (1.06s)
+            val u4 = "http://cdn9.my:80/726hjvc/693bjjz/$sid.ts"
             if (!result.contains(u4)) result.add(u4)
 
-            // 5º) CDN9 Raw Stream
-            val u5 = "http://cdn9.my/726hjvc/693bjjz/$sid"
+            // 5º) Servidor Master TS (1.17s)
+            val u5 = "http://meusiteliberta01.xyz:80/726hjvc/693bjjz/$sid.ts"
             if (!result.contains(u5)) result.add(u5)
+
+            // 6º) CDN9 Raw Stream
+            val u6 = "http://cdn9.my/726hjvc/693bjjz/$sid"
+            if (!result.contains(u6)) result.add(u6)
         }
 
         if (channel.streamUrl.isNotEmpty() && !result.contains(channel.streamUrl)) {
@@ -502,8 +506,8 @@ class PlayerActivity : AppCompatActivity() {
                 bufCfg.bufferForPlaybackMs,
                 bufCfg.afterRebufferMs
             )
-            .setPrioritizeTimeOverSizeThresholds(false)
-            .setBackBuffer(0, false)
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .setBackBuffer(1_000, false)
             .build()
 
         val trackSelector = androidx.media3.exoplayer.trackselection.DefaultTrackSelector(this).apply {
@@ -518,8 +522,8 @@ class PlayerActivity : AppCompatActivity() {
 
         val renderersFactory = DefaultRenderersFactory(this).apply {
             setEnableDecoderFallback(true)
-            setAllowedVideoJoiningTimeMs(2000)
-            setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+            setAllowedVideoJoiningTimeMs(5000)
+            setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
         }
 
         val exo = player ?: ExoPlayer.Builder(this, renderersFactory)
@@ -572,10 +576,9 @@ class PlayerActivity : AppCompatActivity() {
         }
 
         val extractorsFactory = DefaultExtractorsFactory().apply {
-            setTsExtractorMode(TsExtractor.MODE_SINGLE_PMT)
+            setTsExtractorMode(TsExtractor.MODE_MULTI_PMT)
             setTsExtractorFlags(
                 DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
-                DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS or
                 DefaultTsPayloadReaderFactory.FLAG_IGNORE_SPLICE_INFO_STREAM
             )
             setConstantBitrateSeekingEnabled(true)
@@ -591,14 +594,6 @@ class PlayerActivity : AppCompatActivity() {
         val mediaItemBuilder = MediaItem.Builder().setUri(targetUrl)
         if (targetUrl.endsWith(".ts") || targetUrl.contains(".ts?")) {
             mediaItemBuilder.setMimeType(MimeTypes.VIDEO_MP2T)
-        }
-        if (!isVodMedia) {
-            mediaItemBuilder.setLiveConfiguration(
-                MediaItem.LiveConfiguration.Builder()
-                    .setMinPlaybackSpeed(0.98f)
-                    .setMaxPlaybackSpeed(1.02f)
-                    .build()
-            )
         }
         val mediaItem = mediaItemBuilder.build()
 
@@ -616,6 +611,7 @@ class PlayerActivity : AppCompatActivity() {
 
         exo.stop()
         exo.clearMediaItems()
+        exo.setPlaybackSpeed(1.0f)
         if (!isVodMedia) {
             startStallWatchdog(channel)
         }

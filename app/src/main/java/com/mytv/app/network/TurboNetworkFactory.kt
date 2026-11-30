@@ -30,25 +30,20 @@ object TurboNetworkFactory {
     // Resolvedor Turbo com IP Pinning instantâneo (0ms) e Fallback nos DNS STB
     class TurboStbDns(private val fallbackDns: Dns) : Dns {
         private val staticHosts: Map<String, List<InetAddress>> = mapOf(
-            "nslistam3u6olwz.xyz" to listOf(
-                InetAddress.getByName("104.21.64.142"),
-                InetAddress.getByName("172.67.151.145")
-            ),
-            "e.nslistam3u6olwz.xyz" to listOf(
-                InetAddress.getByName("104.21.64.142"),
-                InetAddress.getByName("172.67.151.145")
-            ),
-            "suportepriorizado.xyz" to listOf(
-                InetAddress.getByName("104.21.15.216"),
-                InetAddress.getByName("172.67.164.129")
+            "meusiteliberta01.xyz" to listOf(
+                InetAddress.getByName("172.67.171.51"),
+                InetAddress.getByName("104.21.28.254")
             ),
             "cdn9.my" to listOf(
                 InetAddress.getByName("172.67.211.148"),
                 InetAddress.getByName("104.21.67.27")
             ),
-            "e.cdn9.my" to listOf(
-                InetAddress.getByName("172.67.211.148"),
-                InetAddress.getByName("104.21.67.27")
+            "nslistam3u6olwz.xyz" to listOf(
+                InetAddress.getByName("104.21.64.142"),
+                InetAddress.getByName("172.67.151.145")
+            ),
+            "suportepriorizado.xyz" to listOf(
+                InetAddress.getByName("82.27.71.221")
             )
         )
 
@@ -71,13 +66,13 @@ object TurboNetworkFactory {
         }
 
         // Pool de conexões otimizado para streaming contínuo sem reabertura de sockets
-        val pool = ConnectionPool(16, 5, TimeUnit.MINUTES)
+        val pool = ConnectionPool(32, 5, TimeUnit.MINUTES)
 
-        // Timeouts rápidos (2.5s conexão / 4.0s leitura) para failover instantâneo quando canal estiver instável
+        // Timeouts calibrados (3.0s conexão / 5.0s leitura) para estabilidade máxima sem descarte precoce
         val clientBuilder = OkHttpClient.Builder()
             .connectionPool(pool)
-            .connectTimeout(2500, TimeUnit.MILLISECONDS)
-            .readTimeout(4000, TimeUnit.MILLISECONDS)
+            .connectTimeout(3000, TimeUnit.MILLISECONDS)
+            .readTimeout(5000, TimeUnit.MILLISECONDS)
             .writeTimeout(3000, TimeUnit.MILLISECONDS)
             .retryOnConnectionFailure(true)
             .followRedirects(true)
