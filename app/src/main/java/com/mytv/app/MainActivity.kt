@@ -402,7 +402,7 @@ class MainActivity : AppCompatActivity() {
             layoutVodCatalogMode.visibility = View.GONE
             layoutSettingsMode.visibility = View.GONE
 
-            txtHomeVersion.text = "Versão 3.3.0"
+            txtHomeVersion.text = "Versão 3.3.1"
             txtDeviceKey.text = "Chave do dispositivo: " + getDeviceKey(this)
 
             Handler(Looper.getMainLooper()).postDelayed({
@@ -1347,7 +1347,7 @@ class MainActivity : AppCompatActivity() {
                     bufCfg.afterRebufferMs
                 )
                 .setPrioritizeTimeOverSizeThresholds(true)
-                .setBackBuffer(1_000, false)
+                .setBackBuffer(0, false)
                 .build()
 
             val renderersFactory = DefaultRenderersFactory(this).apply {
@@ -1515,7 +1515,7 @@ class MainActivity : AppCompatActivity() {
 
             val mediaSource = if (targetUrl.contains(".m3u8")) {
                 HlsMediaSource.Factory(dataSourceFactory)
-                    .setAllowChunklessPreparation(true)
+                    .setAllowChunklessPreparation(false)
                     .createMediaSource(mediaItem)
             } else {
                 DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)

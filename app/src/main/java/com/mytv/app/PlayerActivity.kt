@@ -507,7 +507,7 @@ class PlayerActivity : AppCompatActivity() {
                 bufCfg.afterRebufferMs
             )
             .setPrioritizeTimeOverSizeThresholds(true)
-            .setBackBuffer(1_000, false)
+            .setBackBuffer(0, false)
             .build()
 
         val trackSelector = androidx.media3.exoplayer.trackselection.DefaultTrackSelector(this).apply {
@@ -599,7 +599,7 @@ class PlayerActivity : AppCompatActivity() {
 
         val mediaSource = if (targetUrl.contains(".m3u8")) {
             HlsMediaSource.Factory(dataSourceFactory)
-                .setAllowChunklessPreparation(true)
+                .setAllowChunklessPreparation(false)
                 .createMediaSource(mediaItem)
         } else if (isVodMedia) {
             androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(dataSourceFactory)

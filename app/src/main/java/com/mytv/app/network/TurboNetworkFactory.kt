@@ -27,16 +27,16 @@ object TurboNetworkFactory {
         "173.208.207.157"  // DNS STB V4
     )
 
-    // Resolvedor Turbo com IP Pinning instantâneo (0ms) e Fallback nos DNS STB
+    // Resolvedor Turbo com IP Pinning instantâneo (0ms) e Fallback nos 4 DNS STB Oficiais
     class TurboStbDns(private val fallbackDns: Dns) : Dns {
         private val staticHosts: Map<String, List<InetAddress>> = mapOf(
-            "meusiteliberta01.xyz" to listOf(
-                InetAddress.getByName("172.67.171.51"),
-                InetAddress.getByName("104.21.28.254")
-            ),
             "cdn9.my" to listOf(
-                InetAddress.getByName("172.67.211.148"),
-                InetAddress.getByName("104.21.67.27")
+                InetAddress.getByName("104.21.67.27"),
+                InetAddress.getByName("172.67.211.148")
+            ),
+            "meusiteliberta01.xyz" to listOf(
+                InetAddress.getByName("104.21.28.254"),
+                InetAddress.getByName("172.67.171.51")
             ),
             "nslistam3u6olwz.xyz" to listOf(
                 InetAddress.getByName("104.21.64.142"),
@@ -47,13 +47,101 @@ object TurboNetworkFactory {
             )
         )
 
+        private fun queryUdpDns(domain: String, serverIp: String): List<InetAddress> {
+            val sock = java.net.DatagramSocket()
+            sock.soTimeout = 1500
+            return try {
+                val serverAddr = java.net.InetAddress.getByName(serverIp)
+                val out = java.io.ByteArrayOutputStream()
+                val dos = java.io.DataOutputStream(out)
+                // Header: ID=1, Flags=0x0100 (RD), QDCOUNT=1
+                dos.writeShort(0x0001)
+                dos.writeShort(0x0100)
+                dos.writeShort(0x0001)
+                dos.writeShort(0x0000)
+                dos.writeShort(0x0000)
+                dos.writeShort(0x0000)
+                for (part in domain.split(".")) {
+                    val bytes = part.toByteArray(Charsets.US_ASCII)
+                    dos.writeByte(bytes.size)
+                    dos.write(bytes)
+                }
+                dos.writeByte(0)
+                dos.writeShort(0x0001) // Type A
+                dos.writeShort(0x0001) // Class IN
+                dos.flush()
+
+                val queryBytes = out.toByteArray()
+                val packet = java.net.DatagramPacket(queryBytes, queryBytes.size, serverAddr, 53)
+                sock.send(packet)
+
+                val buffer = ByteArray(1024)
+                val respPacket = java.net.DatagramPacket(buffer, buffer.size)
+                sock.receive(respPacket)
+
+                val resp = respPacket.data
+                val ancount = ((resp[6].toInt() and 0xFF) shl 8) or (resp[7].toInt() and 0xFF)
+                if (ancount == 0) return emptyList()
+
+                var idx = 12
+                while (idx < respPacket.length && resp[idx].toInt() != 0) {
+                    idx += (resp[idx].toInt() and 0xFF) + 1
+                }
+                idx += 5
+
+                val result = mutableListOf<InetAddress>()
+                for (i in 0 until ancount) {
+                    if (idx >= respPacket.length) break
+                    if ((resp[idx].toInt() and 0xC0) == 0xC0) {
+                        idx += 2
+                    } else {
+                        while (idx < respPacket.length && resp[idx].toInt() != 0) {
+                            idx += (resp[idx].toInt() and 0xFF) + 1
+                        }
+                        idx += 1
+                    }
+                    if (idx + 10 > respPacket.length) break
+                    val atype = ((resp[idx].toInt() and 0xFF) shl 8) or (resp[idx + 1].toInt() and 0xFF)
+                    val rdlen = ((resp[idx + 8].toInt() and 0xFF) shl 8) or (resp[idx + 9].toInt() and 0xFF)
+                    idx += 10
+                    if (atype == 1 && rdlen == 4 && idx + 4 <= respPacket.length) {
+                        val ipBytes = ByteArray(4)
+                        System.arraycopy(resp, idx, ipBytes, 0, 4)
+                        result.add(java.net.InetAddress.getByAddress(ipBytes))
+                    }
+                    idx += rdlen
+                }
+                result
+            } catch (_: Throwable) {
+                emptyList()
+            } finally {
+                sock.close()
+            }
+        }
+
         override fun lookup(hostname: String): List<InetAddress> {
             val key = hostname.lowercase()
             staticHosts[key]?.let { return it }
+
+            // 1) DnsOverHttps (Cloudflare 1.1.1.1)
+            try {
+                val dohRes = fallbackDns.lookup(hostname)
+                if (dohRes.isNotEmpty()) return dohRes
+            } catch (_: Exception) {}
+
+            // 2) UDP direto nos 4 Servidores DNS STB Oficiais (Anti-Bloqueio de Operadora)
+            for (stbIp in STB_DNS_SERVERS) {
+                try {
+                    val resolved = queryUdpDns(hostname, stbIp)
+                    if (resolved.isNotEmpty()) return resolved
+                } catch (_: Exception) {}
+            }
+
+            // 3) Fallback final no DNS do sistema
             return try {
-                fallbackDns.lookup(hostname)
-            } catch (_: Exception) {
                 Dns.SYSTEM.lookup(hostname)
+            } catch (_: Exception) {
+                emptyList()
             }
         }
     }
@@ -68,12 +156,12 @@ object TurboNetworkFactory {
         // Pool de conexões otimizado para streaming contínuo sem reabertura de sockets
         val pool = ConnectionPool(32, 5, TimeUnit.MINUTES)
 
-        // Timeouts calibrados (3.0s conexão / 5.0s leitura) para estabilidade máxima sem descarte precoce
+        // Timeouts calibrados (4.0s conexão / 10.0s leitura) para estabilidade máxima sem descarte de pacotes HLS
         val clientBuilder = OkHttpClient.Builder()
             .connectionPool(pool)
-            .connectTimeout(3000, TimeUnit.MILLISECONDS)
-            .readTimeout(5000, TimeUnit.MILLISECONDS)
-            .writeTimeout(3000, TimeUnit.MILLISECONDS)
+            .connectTimeout(4000, TimeUnit.MILLISECONDS)
+            .readTimeout(10000, TimeUnit.MILLISECONDS)
+            .writeTimeout(4000, TimeUnit.MILLISECONDS)
             .retryOnConnectionFailure(true)
             .followRedirects(true)
             .followSslRedirects(true)
