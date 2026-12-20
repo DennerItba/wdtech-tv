@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="860dp"
+    android:layout_height="490dp"
+    android:background="@drawable/bg_wd_dialog">
+
+    <!-- Backdrop Widescreen em Alta Definição com Gradiente Escuro (Estilo UniTV / Netflix) -->
+    <ImageView
+        android:id="@+id/img_vod_detail_backdrop"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0.24"
+        android:contentDescription="Backdrop"
+        android:scaleType="centerCrop" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_poster_scrim" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal"
+        android:padding="28dp">
+
+        <!-- Capa do Filme à Esquerda -->
+        <FrameLayout
+            android:layout_width="220dp"
+            android:layout_height="330dp"
+            android:layout_gravity="center_vertical"
+            android:background="@drawable/bg_wd_channel_tag"
+            android:padding="3dp">
+
+            <ImageView
+                android:id="@+id/img_vod_detail_poster"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="Poster do Filme"
+                android:scaleType="centerCrop"
+                android:src="@drawable/logo" />
+        </FrameLayout>
+
+        <!-- Metadados, Sinopse Real e Botões à Direita -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="26dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <!-- Badge Superior -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/txt_vod_detail_badge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/badge_hd"
+                    android:paddingStart="10dp"
+                    android:paddingTop="3dp"
+                    android:paddingEnd="10dp"
+                    android:paddingBottom="3dp"
+                    android:text="🎬 FILME ON DEMAND"
+                    android:textColor="@color/neon_cyan"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/txt_vod_detail_meta"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:text="⭐ 8.5 • 2026 • 1h 58m"
+                    android:textColor="#FCD34D"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Título Principal -->
+            <TextView
+                android:id="@+id/txt_vod_detail_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:text="Título do Filme"
+                android:textColor="#FFFFFF"
+                android:textSize="26sp"
+                android:textStyle="bold" />
+
+            <!-- Gênero & Direção -->
+            <TextView
+                android:id="@+id/txt_vod_detail_genre"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Ação • Aventura"
+                android:textColor="#7DD3FC"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <!-- Sinopse Real -->
+            <TextView
+                android:id="@+id/txt_vod_detail_plot"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="14dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:lineSpacingExtra="3dp"
+                android:maxLines="7"
+                android:text="Carregando sinopse e informações oficiais..."
+                android:textColor="#CBD5E1"
+                android:textSize="13sp" />
+
+            <!-- Elenco -->
+            <TextView
+                android:id="@+id/txt_vod_detail_cast"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:text=""
+                android:textColor="#94A3B8"
+                android:textSize="11sp" />
+
+            <!-- Barra de Ações Estilo Netflix / UniTV -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btn_vod_detail_play"
+                    android:layout_width="wrap_content"
+                    android:layout_height="46dp"
+                    android:background="@drawable/bg_wd_pill_primary"
+                    android:focusable="true"
+                    android:paddingStart="28dp"
+                    android:paddingEnd="28dp"
+                    android:text="▶ ASSISTIR AGORA"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btn_vod_detail_fav"
+                    android:layout_width="wrap_content"
+                    android:layout_height="46dp"
+                    android:layout_marginStart="12dp"
+                    android:background="@drawable/bg_wd_pill"
+                    android:focusable="true"
+                    android:paddingStart="20dp"
+                    android:paddingEnd="20dp"
+                    android:text="♡ Favoritar"
+                    android:textAllCaps="false"
+                    android:textColor="#E2E8F0"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btn_vod_detail_close"
+                    android:layout_width="wrap_content"
+                    android:layout_height="46dp"
+                    android:layout_marginStart="12dp"
+                    android:background="@drawable/bg_wd_pill"
+                    android:focusable="true"
+                    android:paddingStart="18dp"
+                    android:paddingEnd="18dp"
+                    android:text="✕ Voltar"
+                    android:textAllCaps="false"
+                    android:textColor="#CBD5E1"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

@@ -78,7 +78,7 @@ class OttPosterAdapter(
 
         holder.itemView.setOnKeyListener { _, keyCode, event ->
             if (event.action == android.view.KeyEvent.ACTION_DOWN) {
-                if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP && position < 5) {
+                if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP && position < 6) {
                     onNavigateUpToTabs?.invoke()
                     return@setOnKeyListener true
                 }

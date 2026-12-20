@@ -131,19 +131,26 @@ class MainActivity : AppCompatActivity() {
     private lateinit var txtEpgThirdTitle: TextView
     private lateinit var txtEpgThirdTime: TextView
 
-    // --- 3. TELA CATÁLOGO VOD FILMES & SÉRIES (Imagem 1) ---
+    // --- 3. TELA CATÁLOGO VOD FILMES & SÉRIES (Estilo UniTV / Netflix) ---
     private lateinit var layoutVodCatalogMode: View
     private lateinit var btnVodSearch: Button
     private lateinit var rvCategorySidebar: RecyclerView
     private lateinit var sidebarAdapter: CategorySidebarAdapter
     private lateinit var btnVodActionMenu: View
-    private lateinit var btnVodActionSort: View
-    private lateinit var btnVodActionFav: View
+    private lateinit var btnVodActionSort: Button
+    private lateinit var btnVodActionFav: Button
     private lateinit var txtVodCategoryTitle: TextView
     private lateinit var txtVodItemsCount: TextView
     private lateinit var rvVodGrid: RecyclerView
     private lateinit var ottVodPosterAdapter: OttPosterAdapter
-    private var vodFetchJob: Job? = null
+    private var imgVodPreviewPoster: ImageView? = null
+    private var txtVodPreviewTitle: TextView? = null
+    private var txtVodPreviewMeta: TextView? = null
+    private var txtVodPreviewPlot: TextView? = null
+    private var pbVodLoading: ProgressBar? = null
+    private var txtVodEmpty: TextView? = null
+    private var vodCategoriesJob: Job? = null
+    private var vodItemsJob: Job? = null
 
     // --- 4. TELA DE AJUSTES ---
     private lateinit var layoutSettingsMode: View
@@ -274,6 +281,12 @@ class MainActivity : AppCompatActivity() {
         txtVodItemsCount = findViewById(R.id.txt_vod_items_count)
         rvVodGrid = findViewById(R.id.rv_vod_grid)
         rvVodGrid.layoutManager = GridLayoutManager(this, 6)
+        imgVodPreviewPoster = findViewById(R.id.img_vod_preview_poster)
+        txtVodPreviewTitle = findViewById(R.id.txt_vod_preview_title)
+        txtVodPreviewMeta = findViewById(R.id.txt_vod_preview_meta)
+        txtVodPreviewPlot = findViewById(R.id.txt_vod_preview_plot)
+        pbVodLoading = findViewById(R.id.pb_vod_loading)
+        txtVodEmpty = findViewById(R.id.txt_vod_empty)
 
         // 4. Settings Mode
         layoutSettingsMode = findViewById(R.id.layout_settings_mode)
@@ -351,17 +364,19 @@ class MainActivity : AppCompatActivity() {
             items = emptyList(),
             onItemFocus = { item ->
                 currentSelectedVodItem = item
+                updateVodHeroPreview(item)
             },
             onItemClick = { item ->
                 currentSelectedVodItem = item
-                if (item.isSeries) {
-                    showSeriesEpisodesDialog(item)
-                } else {
-                    openVodPlayer(item)
+                updateVodHeroPreview(item)
+                when {
+                    item.categoryId == "vod_special_continue" -> openVodPlayer(item)
+                    item.isSeries -> showSeriesEpisodesDialog(item)
+                    else -> showMovieDetailsDialog(item)
                 }
             },
             onNavigateUpToTabs = {
-                btnVodActionMenu.requestFocus()
+                btnVodSearch.requestFocus()
             }
         )
         rvVodGrid.adapter = ottVodPosterAdapter
@@ -397,6 +412,8 @@ class MainActivity : AppCompatActivity() {
         try {
             currentMode = ScreenMode.HOME_HUB
             pausePreviewPlayer()
+            vodCategoriesJob?.cancel()
+            vodItemsJob?.cancel()
 
             layoutHomeHub.visibility = View.VISIBLE
             layoutMainContent.visibility = View.GONE
@@ -404,7 +421,7 @@ class MainActivity : AppCompatActivity() {
             layoutVodCatalogMode.visibility = View.GONE
             layoutSettingsMode.visibility = View.GONE
 
-            txtHomeVersion.text = "Versão 3.5.0"
+            txtHomeVersion.text = "Versão 3.6.0"
             txtDeviceKey.text = "Chave do dispositivo: " + getDeviceKey(this)
 
             Handler(Looper.getMainLooper()).postDelayed({
@@ -934,11 +951,60 @@ class MainActivity : AppCompatActivity() {
     }
 
     // =========================================================================
-    // 3. CATÁLOGO VOD FILMES & SÉRIES (Imagem 1)
+    // 3. CATÁLOGO VOD FILMES & SÉRIES (100% Real • Estilo UniTV / Netflix)
     // =========================================================================
+    private fun updateVodHeroPreview(item: VodItem?) {
+        if (item == null) {
+            txtVodPreviewTitle?.text = if (currentMode == ScreenMode.VOD_SERIES) "Séries On Demand" else "Filmes On Demand"
+            txtVodPreviewMeta?.text = "⭐ Catálogo Oficial HD / 4K • WDTECH TV"
+            txtVodPreviewPlot?.text = "Selecione um título na grade e pressione OK para ver a sinopse completa e assistir."
+            imgVodPreviewPoster?.setImageResource(R.drawable.logo)
+            btnVodActionFav.text = "♡ Favoritar"
+            return
+        }
+
+        txtVodPreviewTitle?.text = item.name
+
+        val qualityTag = when {
+            item.name.contains("4K", ignoreCase = true) || item.categoryName.contains("4K", ignoreCase = true) -> "4K UHD"
+            item.isSeries -> "SÉRIE HD"
+            else -> "FULL HD"
+        }
+        val metaParts = mutableListOf<String>()
+        val ratingStr = item.getFormattedRating()
+        if (ratingStr.isNotEmpty()) metaParts.add(ratingStr)
+        if (!item.year.isNullOrBlank()) metaParts.add(item.year)
+        metaParts.add(qualityTag)
+        if (item.categoryName.isNotBlank()) metaParts.add(item.categoryName)
+        txtVodPreviewMeta?.text = metaParts.joinToString(" • ")
+
+        val plotText = item.plot?.takeIf { it.isNotBlank() }
+            ?: if (item.isSeries) {
+                "Pressione OK para abrir temporadas, episódios e sinopse completa desta série."
+            } else {
+                "Pressione OK para abrir a ficha técnica, sinopse completa e assistir em alta definição."
+            }
+        txtVodPreviewPlot?.text = plotText
+
+        if (!item.posterUrl.isNullOrEmpty()) {
+            imgVodPreviewPoster?.load(item.posterUrl) {
+                crossfade(true)
+                placeholder(R.drawable.logo)
+                error(R.drawable.logo)
+            }
+        } else {
+            imgVodPreviewPoster?.setImageResource(R.drawable.logo)
+        }
+
+        val isFav = com.mytv.app.data.UserLibraryRepository.isFavoriteVod(this, item.id, item.isSeries)
+        btnVodActionFav.text = if (isFav) "♥ Favoritado" else "♡ Favoritar"
+    }
+
     fun openVodMode(isSeries: Boolean) {
         currentMode = if (isSeries) ScreenMode.VOD_SERIES else ScreenMode.VOD_FILMES
         pausePreviewPlayer()
+        vodCategoriesJob?.cancel()
+        vodItemsJob?.cancel()
 
         layoutHomeHub.visibility = View.GONE
         layoutMainContent.visibility = View.VISIBLE
@@ -948,53 +1014,68 @@ class MainActivity : AppCompatActivity() {
 
         val modeTitle = if (isSeries) "SÉRIES" else "FILMES"
         txtHeaderBreadcrumb.text = "WDTECH TV • $modeTitle"
+        txtVodCategoryTitle.text = if (isSeries) "Séries" else "Filmes"
+        txtVodItemsCount.text = "Carregando catálogo..."
+        txtVodEmpty?.visibility = View.GONE
+        pbVodLoading?.visibility = View.VISIBLE
 
-        // 1. Apresenta categorias inteligentes (Continuar Assistindo + Favoritos) + plataformas
+        currentVodItems = emptyList()
+        currentSelectedVodItem = null
+        ottVodPosterAdapter.updateItems(emptyList())
+        updateVodHeroPreview(null)
+
+        // Exibe imediatamente as abas inteligentes enquanto carrega todas as categorias REAIS do servidor
         val specialCats = buildVodSpecialCategories(isSeries)
-        val instantCats = specialCats + if (isSeries) {
-            VodRepository.getFallbackSeriesCategories().map {
-                ChannelCategory(id = "vod_series_cat_${it.id}", name = it.name, iconRes = R.drawable.ic_series_vod, channels = emptyList())
-            }
-        } else {
-            VodRepository.getFallbackMovieCategories().map {
-                ChannelCategory(id = "vod_cat_${it.id}", name = it.name, iconRes = R.drawable.ic_movie_vod, channels = emptyList())
-            }
-        }
+        currentVodCategories = specialCats
+        sidebarAdapter.updateCategories(specialCats)
 
-        currentVodCategories = instantCats
-        sidebarAdapter.updateCategories(instantCats)
-
-        val firstCat = instantCats.firstOrNull { !it.id.startsWith("vod_special_") } ?: instantCats.firstOrNull()
-        if (firstCat != null) {
-            sidebarAdapter.setSelectedCategory(firstCat)
-            onVodCategorySelected(firstCat)
-        }
-
-        // Foco inicial na categoria
-        Handler(Looper.getMainLooper()).postDelayed({
-            if (!isFinishing && !isDestroyed && (currentMode == ScreenMode.VOD_FILMES || currentMode == ScreenMode.VOD_SERIES)) {
-                focusFirstCategory()
-            }
-        }, 150)
-
-        // 2. Consulta remota de categorias do servidor em segundo plano
-        vodFetchJob?.cancel()
-        vodFetchJob = lifecycleScope.launch {
+        vodCategoriesJob = lifecycleScope.launch {
             val remoteCats = if (isSeries) {
                 VodRepository.getSeriesCategories().map {
-                    ChannelCategory(id = "vod_series_cat_${it.id}", name = it.name, iconRes = R.drawable.ic_series_vod, channels = emptyList())
+                    ChannelCategory(
+                        id = "vod_series_cat_${it.id}",
+                        name = it.name,
+                        iconRes = R.drawable.ic_series_vod,
+                        channels = emptyList(),
+                        isLocked = it.isAdult
+                    )
                 }
             } else {
                 VodRepository.getMovieCategories().map {
-                    ChannelCategory(id = "vod_cat_${it.id}", name = it.name, iconRes = R.drawable.ic_movie_vod, channels = emptyList())
+                    ChannelCategory(
+                        id = "vod_cat_${it.id}",
+                        name = it.name,
+                        iconRes = R.drawable.ic_movie_vod,
+                        channels = emptyList(),
+                        isLocked = it.isAdult
+                    )
                 }
             }
-            if (remoteCats.isNotEmpty() && (currentMode == ScreenMode.VOD_FILMES || currentMode == ScreenMode.VOD_SERIES)) {
+
+            if (isFinishing || isDestroyed) return@launch
+            if ((isSeries && currentMode != ScreenMode.VOD_SERIES) || (!isSeries && currentMode != ScreenMode.VOD_FILMES)) {
+                return@launch
+            }
+
+            if (remoteCats.isNotEmpty()) {
                 val merged = buildVodSpecialCategories(isSeries) + remoteCats
                 currentVodCategories = merged
                 sidebarAdapter.updateCategories(merged)
-                val active = merged.find { it.id == currentSelectedVodCategory?.id } ?: remoteCats.first()
-                sidebarAdapter.setSelectedCategory(active)
+
+                val firstReal = remoteCats.first()
+                sidebarAdapter.setSelectedCategory(firstReal)
+                onVodCategorySelected(firstReal)
+
+                Handler(Looper.getMainLooper()).postDelayed({
+                    if (!isFinishing && !isDestroyed && (currentMode == ScreenMode.VOD_FILMES || currentMode == ScreenMode.VOD_SERIES)) {
+                        focusVodCategory(firstReal)
+                    }
+                }, 140)
+            } else {
+                pbVodLoading?.visibility = View.GONE
+                txtVodItemsCount.text = "(0)"
+                txtVodEmpty?.text = "Não foi possível carregar o catálogo agora.\nVerifique sua conexão ou clique em Atualizar na tela inicial."
+                txtVodEmpty?.visibility = View.VISIBLE
             }
         }
     }
@@ -1030,7 +1111,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun onVodCategorySelected(category: ChannelCategory) {
         val rawId = category.id.removePrefix("vod_cat_").removePrefix("vod_series_cat_")
-        val isAdult = isCategoryAdult(category) || rawId in listOf("16857", "16884")
+        val isAdult = category.isLocked || isCategoryAdult(category)
 
         if (isAdult && !isAdultUnlocked) {
             showAdultPinDialog(
@@ -1039,7 +1120,7 @@ class MainActivity : AppCompatActivity() {
                 },
                 onCancel = {
                     currentSelectedVodCategory?.let { prev ->
-                        if (!isCategoryAdult(prev)) {
+                        if (!prev.isLocked && !isCategoryAdult(prev)) {
                             sidebarAdapter.setSelectedCategory(prev)
                         }
                     }
@@ -1056,7 +1137,8 @@ class MainActivity : AppCompatActivity() {
 
         // Categorias inteligentes locais: Continuar Assistindo e Meus Favoritos
         if (category.id == "vod_special_continue") {
-            vodFetchJob?.cancel()
+            vodItemsJob?.cancel()
+            pbVodLoading?.visibility = View.GONE
             val progressList = com.mytv.app.data.WatchProgressRepository.getContinueWatchingList(this)
                 .filter { it.isSeries == isSeries && it.streamUrl.isNotEmpty() }
             val items = progressList.map { wp ->
@@ -1070,51 +1152,63 @@ class MainActivity : AppCompatActivity() {
                     categoryId = "vod_special_continue",
                     categoryName = wp.category,
                     plot = "Progresso salvo em ${wp.progressPercent}%. Pressione OK para continuar exatamente de onde parou.",
-                    isSeries = false // Reproduz diretamente o stream salvo com resumePositionMs
+                    isSeries = false
                 )
             }
             currentVodItems = items
             ottVodPosterAdapter.updateItems(items)
-            txtVodItemsCount.text = "${items.size} em andamento"
-            if (items.isEmpty()) {
-                Toast.makeText(this, "Nenhum título em andamento ainda.", Toast.LENGTH_SHORT).show()
-            }
+            txtVodItemsCount.text = "(${items.size} em andamento)"
+            txtVodEmpty?.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+            txtVodEmpty?.text = "Nenhum título em andamento ainda."
+            updateVodHeroPreview(items.firstOrNull())
             return
         }
 
         if (category.id == "vod_special_favorites") {
-            vodFetchJob?.cancel()
+            vodItemsJob?.cancel()
+            pbVodLoading?.visibility = View.GONE
             val favs = applyVodSort(com.mytv.app.data.UserLibraryRepository.getFavoriteVods(this, isSeries))
             currentVodItems = favs
             ottVodPosterAdapter.updateItems(favs)
-            txtVodItemsCount.text = "${favs.size} Favoritos"
-            if (favs.isEmpty()) {
-                Toast.makeText(this, "Nenhum favorito salvo. Selecione um título e clique em Favoritos!", Toast.LENGTH_SHORT).show()
-            }
+            txtVodItemsCount.text = "(${favs.size} favoritos)"
+            txtVodEmpty?.visibility = if (favs.isEmpty()) View.VISIBLE else View.GONE
+            txtVodEmpty?.text = "Nenhum favorito salvo ainda.\nAbra um filme ou série e clique em '♡ Favoritar'."
+            updateVodHeroPreview(favs.firstOrNull())
             return
         }
 
-        // Carrega itens instantâneos da categoria para nunca ficar tela preta/vazia
-        val instantItems = applyVodSort(
-            if (isSeries) VodRepository.getFallbackSeries(rawId) else VodRepository.getFallbackMovies(rawId)
-        )
-        currentVodItems = instantItems
-        ottVodPosterAdapter.updateItems(instantItems)
-        txtVodItemsCount.text = "${instantItems.size} Títulos"
+        // Busca 100% real no servidor Xtream (sem fallbacks falsos repetidos!)
+        vodItemsJob?.cancel()
+        currentVodItems = emptyList()
+        ottVodPosterAdapter.updateItems(emptyList())
+        txtVodItemsCount.text = "Carregando..."
+        txtVodEmpty?.visibility = View.GONE
+        pbVodLoading?.visibility = View.VISIBLE
 
-        // Busca acervo completo no servidor Xtream Codes em segundo plano
-        vodFetchJob?.cancel()
-        vodFetchJob = lifecycleScope.launch {
+        vodItemsJob = lifecycleScope.launch {
             val remoteItems = if (isSeries) {
                 VodRepository.getSeriesByCategory(rawId, category.name)
             } else {
                 VodRepository.getMoviesByCategory(rawId, category.name)
             }
-            if (remoteItems.isNotEmpty() && currentSelectedVodCategory?.id == category.id) {
+
+            if (isFinishing || isDestroyed || currentSelectedVodCategory?.id != category.id) return@launch
+
+            pbVodLoading?.visibility = View.GONE
+            if (remoteItems.isNotEmpty()) {
                 val sorted = applyVodSort(remoteItems)
                 currentVodItems = sorted
                 ottVodPosterAdapter.updateItems(sorted)
-                txtVodItemsCount.text = "${sorted.size} Títulos"
+                rvVodGrid.scrollToPosition(0)
+                txtVodItemsCount.text = "(${sorted.size} títulos)"
+                txtVodEmpty?.visibility = View.GONE
+                currentSelectedVodItem = sorted.first()
+                updateVodHeroPreview(sorted.first())
+            } else {
+                txtVodItemsCount.text = "(0)"
+                txtVodEmpty?.text = "Nenhum título disponível nesta categoria no momento."
+                txtVodEmpty?.visibility = View.VISIBLE
+                updateVodHeroPreview(null)
             }
         }
     }
@@ -1133,9 +1227,15 @@ class MainActivity : AppCompatActivity() {
                 2 -> "Ordem Alfabética (A–Z)"
                 else -> "Padrão do Catálogo"
             }
+            btnVodActionSort.text = when (currentVodSortMode) {
+                1 -> "↕ Nota ★"
+                2 -> "↕ A–Z"
+                else -> "↕ Ordenar"
+            }
             val sorted = applyVodSort(currentVodItems)
             currentVodItems = sorted
             ottVodPosterAdapter.updateItems(sorted)
+            rvVodGrid.scrollToPosition(0)
             Toast.makeText(this, "Ordenado por: $label", Toast.LENGTH_SHORT).show()
         }
         btnVodActionFav.setOnClickListener {
@@ -1149,6 +1249,7 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             val added = com.mytv.app.data.UserLibraryRepository.toggleFavoriteVod(this, item)
+            btnVodActionFav.text = if (added) "♥ Favoritado" else "♡ Favoritar"
             val msg = if (added) "❤️ '${item.name}' salvo em Favoritos!" else "Removido dos Favoritos"
             Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
             if (currentSelectedVodCategory?.id == "vod_special_favorites") {
@@ -1156,12 +1257,126 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        btnVodSearch.setOnKeyListener { _, keyCode, event ->
+        val topBarDownListener = View.OnKeyListener { _, keyCode, event ->
             if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                focusFirstCategory()
-                return@setOnKeyListener true
+                if (ottVodPosterAdapter.itemCount > 0) focusFirstVodGrid() else focusFirstCategory()
+                return@OnKeyListener true
             }
             false
+        }
+        btnVodSearch.setOnKeyListener(topBarDownListener)
+        btnVodActionSort.setOnKeyListener(topBarDownListener)
+        btnVodActionFav.setOnKeyListener(topBarDownListener)
+    }
+
+    private fun showMovieDetailsDialog(movie: VodItem) {
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_vod_details)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.window?.setDimAmount(0.80f)
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.88).toInt(),
+            (resources.displayMetrics.heightPixels * 0.84).toInt()
+        )
+
+        val imgBackdrop = dialog.findViewById<ImageView>(R.id.img_vod_detail_backdrop)
+        val imgPoster = dialog.findViewById<ImageView>(R.id.img_vod_detail_poster)
+        val txtBadge = dialog.findViewById<TextView>(R.id.txt_vod_detail_badge)
+        val txtMeta = dialog.findViewById<TextView>(R.id.txt_vod_detail_meta)
+        val txtTitle = dialog.findViewById<TextView>(R.id.txt_vod_detail_title)
+        val txtGenre = dialog.findViewById<TextView>(R.id.txt_vod_detail_genre)
+        val txtPlot = dialog.findViewById<TextView>(R.id.txt_vod_detail_plot)
+        val txtCast = dialog.findViewById<TextView>(R.id.txt_vod_detail_cast)
+        val btnPlay = dialog.findViewById<Button>(R.id.btn_vod_detail_play)
+        val btnFav = dialog.findViewById<Button>(R.id.btn_vod_detail_fav)
+        val btnClose = dialog.findViewById<Button>(R.id.btn_vod_detail_close)
+
+        val is4k = movie.name.contains("4K", ignoreCase = true) || movie.categoryName.contains("4K", ignoreCase = true)
+        txtBadge?.text = if (is4k) "💎 FILME 4K UHD" else "🎬 FILME ON DEMAND"
+        txtTitle?.text = movie.name
+        txtGenre?.text = movie.genre ?: movie.categoryName.ifEmpty { "Filme" }
+        txtMeta?.text = listOfNotNull(
+            movie.getFormattedRating().takeIf { it.isNotEmpty() },
+            movie.year?.takeIf { it.isNotEmpty() }
+        ).joinToString(" • ").ifEmpty { "Alta Definição" }
+        txtPlot?.text = movie.plot?.takeIf { it.isNotBlank() } ?: "Carregando sinopse e detalhes oficiais..."
+        txtCast?.text = ""
+
+        if (!movie.posterUrl.isNullOrEmpty()) {
+            imgPoster?.load(movie.posterUrl) {
+                crossfade(true)
+                placeholder(R.drawable.logo)
+                error(R.drawable.logo)
+            }
+            imgBackdrop?.load(movie.posterUrl) {
+                crossfade(true)
+            }
+        }
+
+        val savedProgress = com.mytv.app.data.WatchProgressRepository.getProgress(this, "vod_${movie.id}")
+        if (savedProgress != null && savedProgress.positionMs > 15_000L && savedProgress.progressPercent in 1..94) {
+            btnPlay?.text = "▶ CONTINUAR (${savedProgress.progressPercent}%)"
+        } else {
+            btnPlay?.text = "▶ ASSISTIR AGORA"
+        }
+
+        fun refreshFavBtn() {
+            val isFav = com.mytv.app.data.UserLibraryRepository.isFavoriteVod(this, movie.id, false)
+            btnFav?.text = if (isFav) "♥ Favoritado" else "♡ Favoritar"
+        }
+        refreshFavBtn()
+
+        btnPlay?.setOnClickListener {
+            dialog.dismiss()
+            openVodPlayer(movie)
+        }
+        btnFav?.setOnClickListener {
+            val added = com.mytv.app.data.UserLibraryRepository.toggleFavoriteVod(this, movie)
+            refreshFavBtn()
+            updateVodHeroPreview(movie)
+            Toast.makeText(
+                this,
+                if (added) "❤️ '${movie.name}' salvo em Favoritos!" else "Removido dos Favoritos",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+        btnClose?.setOnClickListener {
+            dialog.dismiss()
+        }
+
+        dialog.setOnShowListener {
+            btnPlay?.requestFocus()
+        }
+        dialog.show()
+
+        // Busca detalhes completos reais (sinopse, elenco, diretor, duração, backdrop HD)
+        lifecycleScope.launch {
+            val details = VodRepository.getMovieDetails(movie)
+            if (dialog.isShowing && !isFinishing && !isDestroyed && details != null) {
+                txtPlot?.text = details.plot
+                val metaList = mutableListOf<String>()
+                if (details.rating.isNotBlank() && details.rating != "0") metaList.add("⭐ ${details.rating}")
+                if (details.year.isNotBlank()) metaList.add(details.year)
+                if (details.duration.isNotBlank()) metaList.add("⏱ ${details.duration}")
+                if (metaList.isNotEmpty()) txtMeta?.text = metaList.joinToString(" • ")
+
+                val genreLine = buildString {
+                    if (details.genre.isNotBlank()) append(details.genre)
+                    if (details.director.isNotBlank()) {
+                        if (isNotEmpty()) append("  •  ")
+                        append("Dir: ${details.director}")
+                    }
+                }
+                if (genreLine.isNotBlank()) txtGenre?.text = genreLine
+
+                if (details.cast.isNotBlank()) {
+                    txtCast?.text = "Elenco: ${details.cast}"
+                }
+                if (!details.backdropUrl.isNullOrEmpty()) {
+                    imgBackdrop?.load(details.backdropUrl) { crossfade(true) }
+                }
+            }
         }
     }
 
@@ -1173,31 +1388,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (item.isSeries) {
-            lifecycleScope.launch {
-                val seasons = VodRepository.getSeriesInfo(item.id)
-                val firstSeason = seasons.firstOrNull()
-                val firstEp = firstSeason?.episodes?.firstOrNull()
-                if (firstSeason != null && firstEp != null) {
-                    val epChannels = firstSeason.episodes.map { ep ->
-                        val saved = com.mytv.app.data.WatchProgressRepository.getProgress(this@MainActivity, "vod_ep_${ep.id}")
-                        Channel(
-                            id = "vod_ep_${ep.id}",
-                            number = "E${ep.episodeNum}",
-                            title = "${item.name} - ${ep.getDisplayName()}",
-                            category = "Séries • ${item.categoryName}",
-                            streamUrl = ep.streamUrl,
-                            logoUrl = item.posterUrl,
-                            description = ep.plot ?: item.plot ?: "",
-                            quality = "FHD",
-                            isHls = ep.streamUrl.contains(".m3u8"),
-                            resumePositionMs = saved?.positionMs ?: 0L
-                        )
-                    }
-                    openFullScreenPlayer(epChannels.first(), epChannels)
-                } else {
-                    showSeriesEpisodesDialog(item)
-                }
-            }
+            showSeriesEpisodesDialog(item)
         } else {
             val channel = item.toChannel()
             val saved = com.mytv.app.data.WatchProgressRepository.getProgress(this, channel.id)
@@ -1213,6 +1404,7 @@ class MainActivity : AppCompatActivity() {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setContentView(R.layout.dialog_series_episodes)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.window?.setDimAmount(0.80f)
         dialog.window?.setLayout(
             (resources.displayMetrics.widthPixels * 0.90).toInt(),
             (resources.displayMetrics.heightPixels * 0.88).toInt()
@@ -1222,13 +1414,21 @@ class MainActivity : AppCompatActivity() {
         val txtGenre = dialog.findViewById<TextView>(R.id.txt_dialog_series_genre)
         val imgPoster = dialog.findViewById<ImageView>(R.id.img_dialog_series_cover)
         val txtSynopsis = dialog.findViewById<TextView>(R.id.txt_dialog_series_plot)
+        val txtCast = dialog.findViewById<TextView>(R.id.txt_dialog_series_cast)
         val rvSeasons = dialog.findViewById<RecyclerView>(R.id.rv_dialog_seasons)
         val rvEpisodes = dialog.findViewById<RecyclerView>(R.id.rv_dialog_episodes)
+        val pbLoading = dialog.findViewById<ProgressBar>(R.id.pb_dialog_loading)
+        val btnFav = dialog.findViewById<Button>(R.id.btn_dialog_series_fav)
         val btnClose = dialog.findViewById<Button>(R.id.btn_dialog_close)
 
         txtTitle?.text = series.name
-        txtGenre?.text = "${series.getFormattedRating()} • ${series.year ?: "2025"} • ${series.genre ?: "Série"}"
-        txtSynopsis?.text = series.plot ?: "Superprodução em alta definição sob demanda no WDTECH TV."
+        txtGenre?.text = listOfNotNull(
+            series.getFormattedRating().takeIf { it.isNotEmpty() },
+            series.year?.takeIf { it.isNotEmpty() },
+            series.genre?.takeIf { it.isNotEmpty() } ?: series.categoryName.takeIf { it.isNotEmpty() }
+        ).joinToString(" • ").ifEmpty { "Série On Demand" }
+        txtSynopsis?.text = series.plot?.takeIf { it.isNotBlank() } ?: "Carregando sinopse e temporadas oficiais..."
+        txtCast?.text = ""
 
         if (imgPoster != null && !series.posterUrl.isNullOrEmpty()) {
             imgPoster.load(series.posterUrl) {
@@ -1236,6 +1436,23 @@ class MainActivity : AppCompatActivity() {
                 placeholder(R.drawable.logo)
                 error(R.drawable.logo)
             }
+        }
+
+        fun refreshSeriesFav() {
+            val isFav = com.mytv.app.data.UserLibraryRepository.isFavoriteVod(this, series.id, true)
+            btnFav?.text = if (isFav) "♥ Favoritado" else "♡ Favoritar"
+        }
+        refreshSeriesFav()
+
+        btnFav?.setOnClickListener {
+            val added = com.mytv.app.data.UserLibraryRepository.toggleFavoriteVod(this, series)
+            refreshSeriesFav()
+            updateVodHeroPreview(series)
+            Toast.makeText(
+                this,
+                if (added) "❤️ '${series.name}' salva em Favoritos!" else "Removida dos Favoritos",
+                Toast.LENGTH_SHORT
+            ).show()
         }
 
         btnClose?.setOnClickListener {
@@ -1277,15 +1494,41 @@ class MainActivity : AppCompatActivity() {
         }
         rvSeasons?.adapter = seasonAdapter
 
+        pbLoading?.visibility = View.VISIBLE
+        rvEpisodes?.visibility = View.GONE
+
         lifecycleScope.launch {
-            val seasons = VodRepository.getSeriesInfo(series.id)
-            if (!isFinishing && !isDestroyed && seasons.isNotEmpty()) {
-                seasonAdapter.updateSeasons(seasons)
-                val firstSeason = seasons.firstOrNull()
-                if (firstSeason != null) {
+            val details = VodRepository.getSeriesDetails(series)
+            if (!dialog.isShowing || isFinishing || isDestroyed) return@launch
+
+            pbLoading?.visibility = View.GONE
+            rvEpisodes?.visibility = View.VISIBLE
+
+            if (details != null) {
+                txtSynopsis?.text = details.plot
+                if (details.cast.isNotBlank()) {
+                    txtCast?.text = "Elenco: ${details.cast}"
+                }
+                val metaParts = mutableListOf<String>()
+                if (details.rating.isNotBlank() && details.rating != "0") metaParts.add("⭐ ${details.rating}")
+                if (details.year.isNotBlank()) metaParts.add(details.year)
+                if (details.genre.isNotBlank()) metaParts.add(details.genre)
+                if (details.seasons.isNotEmpty()) metaParts.add("${details.seasons.size} Temp.")
+                if (metaParts.isNotEmpty()) txtGenre?.text = metaParts.joinToString(" • ")
+
+                if (details.seasons.isNotEmpty()) {
+                    seasonAdapter.updateSeasons(details.seasons)
+                    val firstSeason = details.seasons.first()
                     activeSeasonEpisodes = firstSeason.episodes
                     episodeAdapter.updateEpisodes(firstSeason.episodes)
+                    rvEpisodes?.post {
+                        rvEpisodes.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus()
+                    }
+                } else {
+                    txtSynopsis?.text = "Nenhum episódio disponível no servidor para esta série no momento."
                 }
+            } else {
+                txtSynopsis?.text = "Não foi possível carregar os episódios desta série agora. Tente novamente."
             }
         }
 
@@ -1344,7 +1587,7 @@ class MainActivity : AppCompatActivity() {
                 title = "Atualizações do App",
                 subtitle = "Verificar novas versões e novidades",
                 iconRes = R.drawable.ic_check_update,
-                badgeText = "v3.5.0",
+                badgeText = "v3.6.0",
                 description = "Verifica se há novas atualizações disponíveis no GitHub oficial da WDTECH TV. Atualizações automáticas trazem novos canais, correções de travamento e melhorias no player.",
                 actionButtonText = "Verificar Atualizações Agora (OK)"
             ),
@@ -1748,11 +1991,21 @@ class MainActivity : AppCompatActivity() {
     // D-PAD FOCUS HELPERS
     // =========================================================================
     private fun focusFirstCategory() {
+        focusVodCategory(currentSelectedVodCategory)
+    }
+
+    private fun focusVodCategory(category: ChannelCategory? = null) {
         if (sidebarAdapter.itemCount == 0) return
+        val target = category ?: currentSelectedVodCategory ?: currentVodCategories.firstOrNull()
+        val idx = if (target != null) {
+            currentVodCategories.indexOfFirst { it.id == target.id }.coerceAtLeast(0)
+        } else {
+            0
+        }
         rvCategorySidebar.stopScroll()
-        rvCategorySidebar.scrollToPosition(0)
+        rvCategorySidebar.scrollToPosition(idx)
         rvCategorySidebar.post {
-            val vh = rvCategorySidebar.findViewHolderForAdapterPosition(0)
+            val vh = rvCategorySidebar.findViewHolderForAdapterPosition(idx)
             vh?.itemView?.requestFocus() ?: rvCategorySidebar.requestFocus()
         }
     }
@@ -2108,7 +2361,9 @@ class MainActivity : AppCompatActivity() {
                     currentVodItems = found
                     ottVodPosterAdapter.updateItems(found)
                     txtVodCategoryTitle.text = "🔍 Busca: $q"
-                    txtVodItemsCount.text = "${found.size} Títulos"
+                    txtVodItemsCount.text = "(${found.size} títulos)"
+                    txtVodEmpty?.visibility = View.GONE
+                    updateVodHeroPreview(found.first())
                 }
             }
         }
@@ -2122,7 +2377,7 @@ class MainActivity : AppCompatActivity() {
         listView.setOnItemClickListener { _, _, position, _ ->
             val picked = results.getOrNull(position) ?: return@setOnItemClickListener
             dialog.dismiss()
-            if (picked.isSeries) showSeriesEpisodesDialog(picked) else openVodPlayer(picked)
+            if (picked.isSeries) showSeriesEpisodesDialog(picked) else showMovieDetailsDialog(picked)
         }
 
         dialog.show()
@@ -2368,6 +2623,8 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         try {
+            vodCategoriesJob?.cancel()
+            vodItemsJob?.cancel()
             cancelPreviewWatchdog()
             zapHandler.removeCallbacksAndMessages(null)
             exoPlayer?.release()

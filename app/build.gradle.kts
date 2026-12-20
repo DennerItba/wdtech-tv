@@ -11,8 +11,8 @@ android {
         applicationId = "com.mytv.app"
         minSdk = 21
         targetSdk = 34
-        versionCode = 87
-        versionName = "3.5.0"
+        versionCode = 88
+        versionName = "3.6.0"
         setProperty("archivesBaseName", "wdtechtv")
 
         vectorDrawables {

@@ -62,6 +62,21 @@
         </LinearLayout>
 
         <Button
+            android:id="@+id/btn_dialog_series_fav"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_wd_pill"
+            android:focusable="true"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:text="♡ Favoritar"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <Button
             android:id="@+id/btn_dialog_close"
             android:layout_width="wrap_content"
             android:layout_height="34dp"
@@ -121,13 +136,24 @@
                 android:id="@+id/txt_dialog_series_plot"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="10dp"
                 android:layout_weight="1"
                 android:ellipsize="end"
-                android:maxLines="6"
-                android:text="Sinopse da série..."
+                android:maxLines="5"
+                android:text="Carregando sinopse..."
                 android:textColor="#C0D1EC"
                 android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/txt_dialog_series_cast"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:text=""
+                android:textColor="#94A3B8"
+                android:textSize="10sp" />
         </LinearLayout>
 
         <!-- Lado Direito: Lista de Episódios -->

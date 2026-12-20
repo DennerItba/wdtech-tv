@@ -1016,17 +1016,19 @@
                 android:background="@color/wd_main_bg"
                 android:orientation="vertical">
 
-                <!-- TOP BAR FIXO: TÍTULO (CONTAGEM) + CAMPO DE BUSCA -->
+                <!-- TOP BAR FIXO: TÍTULO (CONTAGEM) + ORDENAR + FAVORITAR + BUSCA -->
                 <RelativeLayout
                     android:layout_width="match_parent"
-                    android:layout_height="64dp"
-                    android:paddingStart="24dp"
-                    android:paddingEnd="24dp">
+                    android:layout_height="62dp"
+                    android:paddingStart="20dp"
+                    android:paddingEnd="20dp">
 
                     <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:layout_alignParentStart="true"
                         android:layout_centerVertical="true"
+                        android:layout_toStartOf="@id/layout_vod_top_actions"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
@@ -1034,9 +1036,11 @@
                             android:id="@+id/txt_vod_category_title"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
                             android:text="Filmes"
                             android:textColor="@color/wd_text_white"
-                            android:textSize="20sp"
+                            android:textSize="19sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -1044,26 +1048,65 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
-                            android:text="(1542)"
+                            android:text="Carregando..."
                             android:textColor="@color/wd_text_muted"
-                            android:textSize="14sp" />
+                            android:textSize="13sp" />
                     </LinearLayout>
 
-                    <!-- Campo de Busca Estilizado -->
-                    <Button
-                        android:id="@+id/btn_vod_search"
-                        android:layout_width="260dp"
-                        android:layout_height="42dp"
+                    <LinearLayout
+                        android:id="@+id/layout_vod_top_actions"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
                         android:layout_alignParentEnd="true"
                         android:layout_centerVertical="true"
-                        android:background="@drawable/bg_wd_search_input"
-                        android:focusable="true"
-                        android:gravity="center_vertical|start"
-                        android:paddingStart="18dp"
-                        android:paddingEnd="18dp"
-                        android:text="🔍 Buscar..."
-                        android:textColor="@color/wd_text_muted"
-                        android:textSize="13sp" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btn_vod_action_sort"
+                            android:layout_width="wrap_content"
+                            android:layout_height="38dp"
+                            android:layout_marginEnd="8dp"
+                            android:background="@drawable/bg_wd_pill"
+                            android:focusable="true"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:text="↕ Ordenar"
+                            android:textAllCaps="false"
+                            android:textColor="#E2E8F0"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <Button
+                            android:id="@+id/btn_vod_action_fav"
+                            android:layout_width="wrap_content"
+                            android:layout_height="38dp"
+                            android:layout_marginEnd="8dp"
+                            android:background="@drawable/bg_wd_pill"
+                            android:focusable="true"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:text="♡ Favoritar"
+                            android:textAllCaps="false"
+                            android:textColor="#F8FAFC"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <!-- Campo de Busca Estilizado -->
+                        <Button
+                            android:id="@+id/btn_vod_search"
+                            android:layout_width="210dp"
+                            android:layout_height="38dp"
+                            android:background="@drawable/bg_wd_search_input"
+                            android:focusable="true"
+                            android:gravity="center_vertical|start"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:text="🔍 Buscar..."
+                            android:textAllCaps="false"
+                            android:textColor="@color/wd_text_muted"
+                            android:textSize="12sp" />
+                    </LinearLayout>
                 </RelativeLayout>
 
                 <View
@@ -1071,13 +1114,113 @@
                     android:layout_height="1dp"
                     android:background="@color/wd_side_border" />
 
-                <!-- Grade de Posters VOD (6 Colunas) -->
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/rv_vod_grid"
+                <!-- HERO PREVIEW BAR ESTILO UNITV / NETFLIX -->
+                <LinearLayout
+                    android:id="@+id/layout_vod_preview"
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:clipToPadding="false"
-                    android:padding="20dp" />
+                    android:layout_height="112dp"
+                    android:background="#0C1322"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="20dp"
+                    android:paddingTop="10dp"
+                    android:paddingEnd="20dp"
+                    android:paddingBottom="10dp">
+
+                    <ImageView
+                        android:id="@+id/img_vod_preview_poster"
+                        android:layout_width="64dp"
+                        android:layout_height="92dp"
+                        android:background="#162134"
+                        android:contentDescription="Capa selecionada"
+                        android:scaleType="centerCrop"
+                        android:src="@drawable/logo" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="16dp"
+                        android:layout_weight="1"
+                        android:gravity="center_vertical"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/txt_vod_preview_title"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="Selecione um título no catálogo"
+                            android:textColor="#FFFFFF"
+                            android:textSize="17sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/txt_vod_preview_meta"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="⭐ HD / 4K • Catálogo Completo Sob Demanda"
+                            android:textColor="#38BDF8"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/txt_vod_preview_plot"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:ellipsize="end"
+                            android:maxLines="2"
+                            android:text="Navegue pelos pôsteres com o controle remoto e pressione OK para ver a sinopse completa e assistir."
+                            android:textColor="#94A3B8"
+                            android:textSize="11.5sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/wd_side_border" />
+
+                <!-- Grade de Posters VOD (6 Colunas) + Loading / Estado Vazio -->
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1">
+
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/rv_vod_grid"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:clipToPadding="false"
+                        android:paddingStart="16dp"
+                        android:paddingTop="14dp"
+                        android:paddingEnd="16dp"
+                        android:paddingBottom="18dp" />
+
+                    <ProgressBar
+                        android:id="@+id/pb_vod_loading"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_gravity="center"
+                        android:indeterminateTint="@color/neon_cyan"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/txt_vod_empty"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:gravity="center"
+                        android:padding="24dp"
+                        android:text="Nenhum título encontrado nesta categoria."
+                        android:textColor="#94A3B8"
+                        android:textSize="15sp"
+                        android:visibility="gone" />
+                </FrameLayout>
             </LinearLayout>
         </LinearLayout>
 
@@ -1184,8 +1327,6 @@
             <ImageView android:id="@+id/btn_rail_categories" android:layout_width="0dp" android:layout_height="0dp" />
         </LinearLayout>
         <Button android:id="@+id/btn_vod_action_menu" android:layout_width="0dp" android:layout_height="0dp" />
-        <Button android:id="@+id/btn_vod_action_sort" android:layout_width="0dp" android:layout_height="0dp" />
-        <Button android:id="@+id/btn_vod_action_fav" android:layout_width="0dp" android:layout_height="0dp" />
         <LinearLayout android:id="@+id/layout_main_menu_tabs" android:layout_width="0dp" android:layout_height="0dp">
             <Button android:id="@+id/btn_menu_tv" android:layout_width="0dp" android:layout_height="0dp" />
             <Button android:id="@+id/btn_menu_filmes" android:layout_width="0dp" android:layout_height="0dp" />
@@ -1201,12 +1342,6 @@
             <LinearLayout android:id="@+id/panel_channels" android:layout_width="0dp" android:layout_height="0dp">
                 <TextView android:id="@+id/txt_selected_category_title" android:layout_width="0dp" android:layout_height="0dp" />
                 <androidx.recyclerview.widget.RecyclerView android:id="@+id/rv_vod_list" android:layout_width="0dp" android:layout_height="0dp" />
-            </LinearLayout>
-            <LinearLayout android:id="@+id/layout_vod_preview" android:layout_width="0dp" android:layout_height="0dp">
-                <TextView android:id="@+id/txt_vod_preview_title" android:layout_width="0dp" android:layout_height="0dp" />
-                <TextView android:id="@+id/txt_vod_preview_meta" android:layout_width="0dp" android:layout_height="0dp" />
-                <TextView android:id="@+id/txt_vod_preview_plot" android:layout_width="0dp" android:layout_height="0dp" />
-                <ImageView android:id="@+id/img_vod_preview_poster" android:layout_width="0dp" android:layout_height="0dp" />
                 <Button android:id="@+id/btn_vod_action" android:layout_width="0dp" android:layout_height="0dp" />
             </LinearLayout>
             <LinearLayout android:id="@+id/layout_vod_grid_container" android:layout_width="0dp" android:layout_height="0dp" />
