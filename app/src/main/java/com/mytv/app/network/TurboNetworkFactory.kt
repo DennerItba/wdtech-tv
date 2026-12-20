@@ -19,11 +19,10 @@ object TurboNetworkFactory {
     private var cachedOkHttpClient: OkHttpClient? = null
     private var lastDohState: Boolean? = null
 
-    // DNS STB dedicados para IPTV (Netflix, TV Antiga, V3, V4)
+    // DNS STB ativos e verificados para IPTV (Netflix, TV Antiga, V4)
     val STB_DNS_SERVERS = listOf(
         "173.208.207.156", // DNS STB (Netflix)
         "173.208.207.158", // DNS STB TV Antiga
-        "178.156.242.193", // DNS STB V3
         "173.208.207.157"  // DNS STB V4
     )
 

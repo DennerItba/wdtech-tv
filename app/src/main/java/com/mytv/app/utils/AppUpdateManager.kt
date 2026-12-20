@@ -42,50 +42,125 @@ object AppUpdateManager {
     private const val TAG = "AppUpdateManager"
     const val GITHUB_UPDATE_URL = "https://raw.githubusercontent.com/denneritba/wdtech-tv/main/version.json"
     const val GITHUB_UPDATE_URL_FALLBACK = "https://raw.githubusercontent.com/denneritba/wdtech-tv/master/version.json"
+    const val GITHUB_RELEASES_API = "https://api.github.com/repos/denneritba/wdtech-tv/releases/latest"
 
     private var activeDownloadJob: Job? = null
+
+    private fun isNewerVersion(remoteName: String, currentName: String): Boolean {
+        val rParts = remoteName.removePrefix("v").split(".").map { it.toIntOrNull() ?: 0 }
+        val cParts = currentName.removePrefix("v").split(".").map { it.toIntOrNull() ?: 0 }
+        val maxLen = maxOf(rParts.size, cParts.size)
+        for (i in 0 until maxLen) {
+            val r = rParts.getOrElse(i) { 0 }
+            val c = cParts.getOrElse(i) { 0 }
+            if (r != c) return r > c
+        }
+        return false
+    }
 
     fun checkForUpdates(activity: Activity, isManualCheck: Boolean = false) {
         CoroutineScope(Dispatchers.IO).launch {
             val currentVersionCode = getCurrentVersionCode(activity)
             val currentVersionName = getCurrentVersionName(activity)
+            val cacheBuster = System.currentTimeMillis()
+            val okClient = com.mytv.app.network.TurboNetworkFactory.getOkHttpClient(activity)
 
             var info: UpdateInfo? = null
+            var lastError: String? = null
 
-            for (targetUrl in listOf(GITHUB_UPDATE_URL, GITHUB_UPDATE_URL_FALLBACK)) {
+            // 1. Tenta raw.githubusercontent.com (main e master) com anti-cache e DoH Cloudflare
+            for (baseUrl in listOf(GITHUB_UPDATE_URL, GITHUB_UPDATE_URL_FALLBACK)) {
                 try {
-                    val url = URL(targetUrl)
-                    val connection = (url.openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 6000
-                        readTimeout = 6000
-                        requestMethod = "GET"
-                        setRequestProperty("User-Agent", "WDTECH-TV/2.1.3")
-                        instanceFollowRedirects = true
+                    val req = okhttp3.Request.Builder()
+                        .url("$baseUrl?t=$cacheBuster")
+                        .header("User-Agent", "WDTECH-TV/$currentVersionName")
+                        .header("Cache-Control", "no-cache, no-store")
+                        .header("Pragma", "no-cache")
+                        .build()
+                    okClient.newCall(req).execute().use { resp ->
+                        if (resp.isSuccessful) {
+                            val responseText = resp.body?.string().orEmpty()
+                            if (responseText.isNotEmpty()) {
+                                val json = JSONObject(responseText)
+                                info = UpdateInfo(
+                                    versionCode = json.optInt("versionCode", 0),
+                                    versionName = json.optString("versionName", currentVersionName),
+                                    releaseNotes = json.optString("releaseNotes", "Existe uma nova atualização"),
+                                    apkUrl = json.optString("apkUrl", "")
+                                )
+                            }
+                        } else {
+                            lastError = "HTTP ${resp.code}"
+                        }
                     }
-
-                    if (connection.responseCode == HttpURLConnection.HTTP_OK) {
-                        val responseText = connection.inputStream.bufferedReader().use { it.readText() }
-                        val json = JSONObject(responseText)
-                        info = UpdateInfo(
-                            versionCode = json.optInt("versionCode", 0),
-                            versionName = json.optString("versionName", currentVersionName),
-                            releaseNotes = json.optString("releaseNotes", "Novos canais e melhorias de transmissao."),
-                            apkUrl = json.optString("apkUrl", "")
-                        )
-                        break
-                    }
+                    if (info != null) break
                 } catch (e: Exception) {
-                    Log.w(TAG, "Checagem: ${e.message}")
+                    lastError = e.javaClass.simpleName + ": " + (e.message ?: "erro")
+                    Log.w(TAG, "Checagem ($baseUrl): $lastError")
                 }
             }
 
+            // 2. Fallback via GitHub Releases API (usa certificado Sectigo, contorna bloqueio ou SSL em raw.githubusercontent.com)
+            if (info == null) {
+                try {
+                    val req = okhttp3.Request.Builder()
+                        .url(GITHUB_RELEASES_API)
+                        .header("User-Agent", "WDTECH-TV/$currentVersionName")
+                        .header("Accept", "application/vnd.github.v3+json")
+                        .header("Cache-Control", "no-cache")
+                        .build()
+                    okClient.newCall(req).execute().use { resp ->
+                        if (resp.isSuccessful) {
+                            val body = resp.body?.string().orEmpty()
+                            val rel = JSONObject(body)
+                            val tag = rel.optString("tag_name", "").removePrefix("v").trim()
+                            val assets = rel.optJSONArray("assets")
+                            var apkUrl = ""
+                            if (assets != null) {
+                                for (i in 0 until assets.length()) {
+                                    val a = assets.getJSONObject(i)
+                                    val name = a.optString("name", "")
+                                    if (name.endsWith(".apk")) {
+                                        apkUrl = a.optString("browser_download_url", "")
+                                        break
+                                    }
+                                }
+                            }
+                            if (tag.isNotEmpty() && apkUrl.isNotEmpty()) {
+                                info = UpdateInfo(
+                                    versionCode = if (isNewerVersion(tag, currentVersionName)) currentVersionCode + 1 else currentVersionCode,
+                                    versionName = tag,
+                                    releaseNotes = "Existe uma nova atualização",
+                                    apkUrl = apkUrl
+                                )
+                            }
+                        } else {
+                            lastError = "API HTTP ${resp.code}"
+                        }
+                    }
+                } catch (e: Exception) {
+                    lastError = e.javaClass.simpleName + ": " + (e.message ?: "erro")
+                    Log.w(TAG, "Checagem API: $lastError")
+                }
+            }
+
+            val resolvedInfo = info
+            val resolvedError = lastError
             withContext(Dispatchers.Main) {
                 if (activity.isFinishing || activity.isDestroyed) return@withContext
 
-                if (info != null && info.versionCode > currentVersionCode && info.apkUrl.isNotEmpty()) {
-                    showUpdateAvailableDialog(activity, info, currentVersionName)
+                val hasUpdate = resolvedInfo != null &&
+                    resolvedInfo.apkUrl.isNotEmpty() &&
+                    (resolvedInfo.versionCode > currentVersionCode || isNewerVersion(resolvedInfo.versionName, currentVersionName))
+
+                if (hasUpdate && resolvedInfo != null) {
+                    showUpdateAvailableDialog(activity, resolvedInfo, currentVersionName)
                 } else if (isManualCheck) {
-                    android.widget.Toast.makeText(activity, "Você já está na versão mais recente (v$currentVersionName)!", android.widget.Toast.LENGTH_SHORT).show()
+                    if (resolvedInfo == null) {
+                        Toast.makeText(activity, "Erro ao verificar atualização (${resolvedError ?: "sem conexão"})", Toast.LENGTH_LONG).show()
+                    } else {
+                        Toast.makeText(activity, "Você já está na versão mais recente (v$currentVersionName)!", Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
         }
@@ -149,7 +224,7 @@ object AppUpdateManager {
         activeDownloadJob = CoroutineScope(Dispatchers.IO).launch {
             var input: InputStream? = null
             var output: FileOutputStream? = null
-            var connection: HttpURLConnection? = null
+            var okResp: okhttp3.Response? = null
 
             try {
                 val apkFile = File(
@@ -161,40 +236,30 @@ object AppUpdateManager {
                     apkFile.delete()
                 }
 
-                var currentUrl = info.apkUrl
-                var redirectCount = 0
-                while (redirectCount < 6) {
-                    val url = URL(currentUrl)
-                    connection = (url.openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 15000
-                        readTimeout = 30000
-                        requestMethod = "GET"
-                        setRequestProperty("User-Agent", "Mozilla/5.0 (Android TV; WDTECH)")
-                        instanceFollowRedirects = true
-                    }
-                    val respCode = connection.responseCode
-                    if (respCode == HttpURLConnection.HTTP_MOVED_PERM ||
-                        respCode == HttpURLConnection.HTTP_MOVED_TEMP ||
-                        respCode == HttpURLConnection.HTTP_SEE_OTHER ||
-                        respCode == 307 || respCode == 308) {
-                        val location = connection.getHeaderField("Location")
-                        if (!location.isNullOrEmpty()) {
-                            currentUrl = location
-                            connection.disconnect()
-                            redirectCount++
-                            continue
-                        }
-                    }
-                    break
-                }
+                val dlClient = com.mytv.app.network.TurboNetworkFactory.getOkHttpClient(activity)
+                    .newBuilder()
+                    .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+                    .readTimeout(45, java.util.concurrent.TimeUnit.SECONDS)
+                    .followRedirects(true)
+                    .followSslRedirects(true)
+                    .build()
 
-                val conn = connection ?: throw Exception("Nao foi possivel conectar ao servidor de atualizacao.")
-                val totalLength = conn.contentLength
-                val inStream = conn.inputStream
+                val req = okhttp3.Request.Builder()
+                    .url(info.apkUrl)
+                    .header("User-Agent", "Mozilla/5.0 (Android TV; WDTECH)")
+                    .build()
+
+                okResp = dlClient.newCall(req).execute()
+                if (!okResp.isSuccessful) {
+                    throw Exception("HTTP ${okResp.code}")
+                }
+                val body = okResp.body ?: throw Exception("Resposta vazia do servidor.")
+                val totalLength = body.contentLength()
+                val inStream = body.byteStream()
                 input = inStream
                 output = FileOutputStream(apkFile)
 
-                val buffer = ByteArray(8192)
+                val buffer = ByteArray(16384)
                 var downloaded: Long = 0
                 var count: Int
                 var lastUpdate = 0L
@@ -204,11 +269,11 @@ object AppUpdateManager {
                     downloaded += count
 
                     val now = System.currentTimeMillis()
-                    if (now - lastUpdate > 100 || downloaded == totalLength.toLong()) {
+                    if (now - lastUpdate > 100 || (totalLength > 0 && downloaded == totalLength)) {
                         lastUpdate = now
                         val percent = if (totalLength > 0) ((downloaded * 100) / totalLength).toInt() else 0
                         val mbDownloaded = downloaded / (1024f * 1024f)
-                        val mbTotal = totalLength / (1024f * 1024f)
+                        val mbTotal = if (totalLength > 0) totalLength / (1024f * 1024f) else 0f
 
                         withContext(Dispatchers.Main) {
                             pbProgress.progress = percent
@@ -239,7 +304,7 @@ object AppUpdateManager {
                 try {
                     input?.close()
                     output?.close()
-                    connection?.disconnect()
+                    okResp?.close()
                 } catch (_: Exception) {}
             }
         }
