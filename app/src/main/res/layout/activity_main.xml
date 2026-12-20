@@ -23,44 +23,59 @@
             android:paddingStart="40dp"
             android:paddingEnd="40dp">
 
-            <!-- LOGO BRAND: WD (AZUL) TECH (BRANCO) + STREAM TV -->
+            <!-- LOGO OFICIAL WDTECH + STREAM TV -->
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_centerVertical="true"
-                android:orientation="vertical">
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="58dp"
+                    android:layout_height="58dp"
+                    android:layout_marginEnd="14dp"
+                    android:contentDescription="Logotipo Oficial WDTECH"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/logo" />
 
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="WD"
+                            android:textColor="@color/wd_brand_blue"
+                            android:textSize="30sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="TECH"
+                            android:textColor="@color/wd_text_white"
+                            android:textSize="30sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="WD"
-                        android:textColor="@color/wd_brand_blue"
-                        android:textSize="32sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="TECH"
-                        android:textColor="@color/wd_text_white"
-                        android:textSize="32sp"
+                        android:letterSpacing="0.22"
+                        android:text="A TECNOLOGIA EM SUAS MÃOS."
+                        android:textColor="#A2B9D7"
+                        android:textSize="10sp"
                         android:textStyle="bold" />
                 </LinearLayout>
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:letterSpacing="0.3"
-                    android:text="STREAM TV"
-                    android:textColor="#A2B9D7"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
             </LinearLayout>
 
             <!-- LADO DIREITO: MODO DEMONSTRAÇÃO / STATUS + RELÓGIO -->

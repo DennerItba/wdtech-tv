@@ -3,65 +3,70 @@
     android:id="@+id/splash_root_layout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_splash_dark">
+    android:background="#02040B"
+    android:clipChildren="false"
+    android:clipToPadding="false">
 
-    <!-- 1. Aura de Fundo Pulsante / Luz Volumétrica Ambiente -->
-    <View
-        android:id="@+id/view_splash_aura"
-        android:layout_width="450dp"
-        android:layout_height="450dp"
-        android:layout_centerInParent="true"
-        android:background="@drawable/bg_logo_aura" />
+    <!-- 1. Motor Gráfico 60fps: Partículas Cósmicas, Anéis Orbitais Neon e Ondas de Choque -->
+    <com.mytv.app.ui.SplashEffectsView
+        android:id="@+id/splash_effects_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 
-    <!-- 2. Conteúdo Central: Logotipo em Camadas, Tipografia e Status -->
+    <!-- 2. Conteúdo Central Cinematográfico -->
     <LinearLayout
         android:id="@+id/splash_center_layout"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_centerInParent="true"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:gravity="center_horizontal"
         android:orientation="vertical">
 
-        <!-- Container do Emblema Futurista com Halo e Efeito de Shimmer -->
+        <!-- Container da Logo Oficial Circular WDTECH com Feixe Shimmer -->
         <FrameLayout
             android:id="@+id/layout_logo_container"
-            android:layout_width="180dp"
-            android:layout_height="180dp"
-            android:layout_gravity="center_horizontal">
+            android:layout_width="230dp"
+            android:layout_height="230dp"
+            android:layout_gravity="center_horizontal"
+            android:clipChildren="true">
 
-            <!-- Anel Orbital / Halo Neon de Expansão Contínua -->
-            <View
-                android:id="@+id/view_splash_halo"
-                android:layout_width="180dp"
-                android:layout_height="180dp"
-                android:layout_gravity="center"
-                android:background="@drawable/bg_logo_halo" />
-
-            <!-- Novo Logotipo Emblemático WDTECH TV (Vetor 3D Hexagonal) -->
+            <!-- Logotipo Oficial WDTECH -->
             <ImageView
                 android:id="@+id/img_splash_logo"
-                android:layout_width="144dp"
-                android:layout_height="144dp"
+                android:layout_width="224dp"
+                android:layout_height="224dp"
                 android:layout_gravity="center"
                 android:contentDescription="Logotipo Oficial WDTECH TV"
-                android:src="@drawable/ic_wdtech_logo_vector" />
+                android:scaleType="fitCenter"
+                android:src="@drawable/wdtech_official_logo" />
 
-            <!-- Feixe de Luz / Shimmer Sweep Transversal -->
+            <!-- Feixe de Luz Metálico (Shimmer Sweep Diagonal) -->
             <View
                 android:id="@+id/view_splash_shimmer"
-                android:layout_width="50dp"
-                android:layout_height="144dp"
+                android:layout_width="68dp"
+                android:layout_height="280dp"
                 android:layout_gravity="center"
+                android:alpha="0"
                 android:background="@drawable/light_sweep_beam"
-                android:visibility="gone" />
+                android:rotation="25" />
         </FrameLayout>
 
-        <!-- Tipografia Cinética de Identidade da Marca -->
+        <!-- Linha Laser Neon Cyan → Violeta que se expande do centro -->
+        <View
+            android:id="@+id/view_splash_laser_line"
+            android:layout_width="320dp"
+            android:layout_height="2dp"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_splash_laser" />
+
+        <!-- Tipografia Cinética da Marca -->
         <LinearLayout
             android:id="@+id/layout_brand_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="12dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -69,10 +74,14 @@
                 android:id="@+id/txt_brand_wdtech"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:letterSpacing="0.12"
+                android:letterSpacing="0.16"
+                android:shadowColor="#AA00E5FF"
+                android:shadowDx="0"
+                android:shadowDy="0"
+                android:shadowRadius="14"
                 android:text="WDTECH"
                 android:textColor="#FFFFFF"
-                android:textSize="36sp"
+                android:textSize="34sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -81,27 +90,27 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="10dp"
                 android:background="@drawable/badge_hd"
-                android:letterSpacing="0.08"
+                android:letterSpacing="0.10"
                 android:paddingStart="12dp"
                 android:paddingTop="3dp"
                 android:paddingEnd="12dp"
                 android:paddingBottom="3dp"
                 android:text="TV"
                 android:textColor="@color/neon_cyan"
-                android:textSize="22sp"
+                android:textSize="20sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Subtítulo de Posicionamento Tecnológico -->
+        <!-- Slogan Oficial -->
         <TextView
             android:id="@+id/txt_brand_subtitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:letterSpacing="0.20"
-            android:text="SISTEMA DE ENTRETENIMENTO INTELIGENTE"
-            android:textColor="#7A93B2"
-            android:textSize="11sp"
+            android:letterSpacing="0.24"
+            android:text="A TECNOLOGIA EM SUAS MÃOS."
+            android:textColor="#B4D4FF"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <!-- Badge Dinâmico da Versão -->
@@ -109,15 +118,15 @@
             android:id="@+id/txt_splash_version_badge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="10dp"
             android:background="@drawable/badge_live"
-            android:backgroundTint="#2600E5FF"
-            android:letterSpacing="0.14"
+            android:backgroundTint="#2B00E5FF"
+            android:letterSpacing="0.15"
             android:paddingStart="16dp"
             android:paddingTop="4dp"
             android:paddingEnd="16dp"
             android:paddingBottom="4dp"
-            android:text="VERSÃO 2.7.2"
+            android:text="VERSÃO 3.3.4"
             android:textColor="@color/neon_cyan"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -126,37 +135,37 @@
         <ProgressBar
             android:id="@+id/splash_progress"
             style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="280dp"
-            android:layout_height="4dp"
-            android:layout_marginTop="26dp"
+            android:layout_width="320dp"
+            android:layout_height="5dp"
+            android:layout_marginTop="18dp"
             android:indeterminate="false"
             android:max="100"
             android:progress="0"
             android:progressDrawable="@drawable/progress_splash_neon" />
 
-        <!-- Feedback de Inicialização e Status em Tempo Real -->
+        <!-- Feedback de Inicialização em Tempo Real -->
         <TextView
             android:id="@+id/txt_splash_status"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="10dp"
             android:letterSpacing="0.06"
-            android:text="Iniciando sistema..."
+            android:text="⚡ Inicializando motor Turbo..."
             android:textColor="@color/neon_cyan"
             android:textSize="13sp" />
     </LinearLayout>
 
-    <!-- Rodapé Futurista Fixo -->
+    <!-- Rodapé Futurista -->
     <TextView
         android:id="@+id/txt_splash_footer"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_alignParentBottom="true"
         android:layout_centerHorizontal="true"
-        android:layout_marginBottom="24dp"
+        android:layout_marginBottom="18dp"
         android:letterSpacing="0.08"
-        android:text="WDTECH TV • 4K Ultra HD • Guia EPG Integrado • Leanback Edition"
-        android:textColor="#526A87"
+        android:text="WDTECH TV • 4K Ultra HD • Auto-Sync Ao Vivo • Leanback Edition"
+        android:textColor="#5B779B"
         android:textSize="12sp" />
 
 </RelativeLayout>
