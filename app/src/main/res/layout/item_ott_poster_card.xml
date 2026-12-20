@@ -6,6 +6,7 @@
     android:layout_marginEnd="5dp"
     android:layout_marginTop="5dp"
     android:layout_marginBottom="5dp"
+    android:background="@drawable/bg_netflix_poster_round"
     android:clickable="true"
     android:focusable="true"
     android:clipToPadding="false"

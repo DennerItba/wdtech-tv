@@ -59,6 +59,7 @@ import java.util.TimeZone
 class PlayerActivity : AppCompatActivity() {
 
     private var player: ExoPlayer? = null
+    private var playerIsVodMode: Boolean? = null
     private lateinit var playerView: PlayerView
     private lateinit var overlayView: View
     private lateinit var bufferingProgress: ProgressBar
@@ -66,12 +67,21 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var btnAspectRatio: Button
 
     private val bufferingHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var bufferingLabelText: String = "CONECTANDO SINAL..."
     private val showBufferingRunnable = Runnable {
         bufferingProgress.visibility = android.view.View.VISIBLE
-        findViewById<View>(R.id.txt_player_buffering_speed)?.visibility = android.view.View.VISIBLE
+        findViewById<TextView>(R.id.txt_player_buffering_speed)?.apply {
+            text = bufferingLabelText
+            visibility = android.view.View.VISIBLE
+        }
     }
 
-    private fun showBufferingWithDebounce(delayMs: Long = 700L) {
+    private fun showBufferingWithDebounce(delayMs: Long = 700L, customText: String? = null) {
+        bufferingLabelText = customText ?: when {
+            isSeriesEpisode() -> "CARREGANDO EPISÓDIO..."
+            isCurrentVod() -> "CARREGANDO FILME..."
+            else -> "CONECTANDO SINAL..."
+        }
         bufferingHandler.removeCallbacks(showBufferingRunnable)
         bufferingHandler.postDelayed(showBufferingRunnable, delayMs)
     }
@@ -80,6 +90,16 @@ class PlayerActivity : AppCompatActivity() {
         bufferingHandler.removeCallbacks(showBufferingRunnable)
         bufferingProgress.visibility = android.view.View.GONE
         findViewById<View>(R.id.txt_player_buffering_speed)?.visibility = android.view.View.GONE
+    }
+
+    private val vodHudHandler = Handler(Looper.getMainLooper())
+    private val vodHudRunnable = object : Runnable {
+        override fun run() {
+            if (!isFinishing && !isDestroyed && overlayView.visibility == View.VISIBLE && isCurrentVod()) {
+                currentChannel?.let { updatePlayerHUD(it) }
+                vodHudHandler.postDelayed(this, 1000L)
+            }
+        }
     }
 
     // Navegacao por Canais (Zapping)
@@ -150,17 +170,25 @@ class PlayerActivity : AppCompatActivity() {
         }
 
         if (isVod) {
-            findViewById<TextView>(R.id.txt_player_label_atual)?.text = if (channel.category.contains("Série", ignoreCase = true)) "Série: " else "Filme: "
+            val isSeries = channel.category.contains("Série", ignoreCase = true) || channel.id.startsWith("vod_ep_")
+            findViewById<TextView>(R.id.txt_player_label_atual)?.text = if (isSeries) "Série: " else "Filme: "
             findViewById<TextView>(R.id.txt_player_epg_now_title)?.text = channel.title
             findViewById<TextView>(R.id.txt_player_label_proximo)?.visibility = View.GONE
-            findViewById<TextView>(R.id.txt_player_epg_next)?.visibility = View.GONE
+            findViewById<TextView>(R.id.txt_player_epg_next)?.apply {
+                visibility = View.VISIBLE
+                text = if (isSeries && channelList.size > 1) {
+                    "◀◀ -15s  •  [OK] Play/Pause  •  +15s ▶▶  •  CH± Episódio"
+                } else {
+                    "◀◀ -15s  •  [OK] Play/Pause  •  +15s ▶▶  •  [MENU] Áudio/Legenda"
+                }
+            }
             val dur = player?.duration ?: 0L
             val pos = player?.currentPosition ?: 0L
             if (dur > 0) {
                 findViewById<TextView>(R.id.txt_player_epg_time)?.text = "${formatDurationMs(pos)} / ${formatDurationMs(dur)}"
                 findViewById<ProgressBar>(R.id.pb_player_epg)?.progress = ((pos * 100) / dur).toInt().coerceIn(0, 100)
             } else {
-                findViewById<TextView>(R.id.txt_player_epg_time)?.text = "SOB DEMANDA"
+                findViewById<TextView>(R.id.txt_player_epg_time)?.text = "CINEMA HD"
                 findViewById<ProgressBar>(R.id.pb_player_epg)?.progress = 0
             }
             return
@@ -237,8 +265,8 @@ class PlayerActivity : AppCompatActivity() {
         btnErrorRetry.setOnClickListener {
             retryCount = 0
             val ch = currentChannel ?: return@setOnClickListener
-            val nextUrl = ch.backupUrls.firstOrNull() ?: ch.streamUrl
-            startStream(ch, nextUrl)
+            errorLayout.visibility = View.GONE
+            startStream(ch, null)
         }
 
         btnErrorBack.setOnClickListener {
@@ -399,21 +427,28 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun startStallWatchdog(channel: Channel) {
         cancelStallWatchdog()
+        val isVod = isCurrentVod()
+        val timeoutMs = if (isVod) 28_000L else 7_500L
+        val bufferedBefore = player?.bufferedPosition ?: 0L
         val runnable = Runnable {
             val active = currentChannel ?: channel
-            if (!isFinishing && !isDestroyed && (player?.playbackState == Player.STATE_BUFFERING || player?.playbackState == Player.STATE_IDLE)) {
-                android.util.Log.w("WDTECH_NETFLIX", "Stall detectado (7.5s) no canal ${active.title}. Acionando auto-failover...")
-                triggerAutoFailover(active, "Stall de buffer detectado (7.5s)")
+            val p = player
+            if (!isFinishing && !isDestroyed && p != null && (p.playbackState == Player.STATE_BUFFERING || p.playbackState == Player.STATE_IDLE)) {
+                // Em VOD, se o buffer avançou nos últimos segundos, está baixando normalmente — não interrompe!
+                if (isVod && p.bufferedPosition > bufferedBefore + 2_000L) {
+                    startStallWatchdog(active)
+                    return@Runnable
+                }
+                android.util.Log.w("WDTECH_NETFLIX", "Stall detectado (${timeoutMs / 1000}s) em ${active.title}. Acionando recuperação suave...")
+                triggerAutoFailover(active, "Stall de buffer (${timeoutMs / 1000}s)")
             }
         }
         stallWatchdogRunnable = runnable
-        stallWatchdogHandler.postDelayed(runnable, 7500L)
+        stallWatchdogHandler.postDelayed(runnable, timeoutMs)
     }
 
     private fun buildStreamCandidates(channel: Channel, customUrl: String? = null): List<String> {
         val result = mutableListOf<String>()
-        val sid = channel.id.removePrefix("ch_").removePrefix("ch_jogos_")
-            .ifEmpty { Regex("""/(\d+)(?:\.ts|\.m3u8)?$""").find(customUrl ?: channel.streamUrl)?.groupValues?.get(1) ?: "" }
         val activeHost = com.mytv.app.data.ChannelRepository.getActiveServerHost()
         val base = com.mytv.app.data.XtreamAccountManager.getServerBase(this)
         val baseHost = com.mytv.app.data.XtreamAccountManager.getServerHost(this)
@@ -424,11 +459,33 @@ class PlayerActivity : AppCompatActivity() {
             result.add(customUrl)
         }
 
+        val primaryUrl = customUrl ?: channel.streamUrl
         val isVod = channel.id.startsWith("vod_") ||
-            (customUrl ?: channel.streamUrl).contains("/movie/") ||
-            (customUrl ?: channel.streamUrl).contains("/series/")
+            primaryUrl.contains("/movie/") ||
+            primaryUrl.contains("/series/") ||
+            primaryUrl.endsWith(".mp4", ignoreCase = true) ||
+            primaryUrl.endsWith(".mkv", ignoreCase = true)
 
-        if (sid.isNotEmpty() && !isVod) {
+        if (isVod) {
+            if (channel.streamUrl.isNotEmpty() && !result.contains(channel.streamUrl)) {
+                result.add(channel.streamUrl)
+            }
+            // Rota alternativa no servidor upstream oficial (para failover de VOD sem perder o filme)
+            val vodPath = Regex("""(/(?:movie|series)/[^?#]+)$""").find(primaryUrl)?.groupValues?.get(1)
+            if (!vodPath.isNullOrEmpty() && activeHost.isNotBlank() && !activeHost.equals(baseHost, ignoreCase = true)) {
+                val altUpstream = "http://$activeHost:80$vodPath"
+                if (!result.contains(altUpstream)) result.add(altUpstream)
+            }
+            for (b in channel.backupUrls) {
+                if (b.isNotEmpty() && !result.contains(b)) result.add(b)
+            }
+            return result
+        }
+
+        val sid = channel.id.removePrefix("ch_").removePrefix("ch_jogos_")
+            .ifEmpty { Regex("""/(\d+)(?:\.ts|\.m3u8)?$""").find(primaryUrl)?.groupValues?.get(1) ?: "" }
+
+        if (sid.isNotEmpty()) {
             // 1º) Servidor Principal TS Direto Ultra Rápido
             val u1 = "$base/live/$user/$pass/$sid.ts"
             if (!result.contains(u1)) result.add(u1)
@@ -465,7 +522,7 @@ class PlayerActivity : AppCompatActivity() {
         return result
     }
 
-        private fun triggerAutoFailover(channel: Channel, reason: String) {
+    private fun triggerAutoFailover(channel: Channel, reason: String) {
         if (isFinishing || isDestroyed) return
         cancelStallWatchdog()
         if (streamCandidates.isEmpty()) {
@@ -475,25 +532,70 @@ class PlayerActivity : AppCompatActivity() {
             hideBuffering()
             return
         }
+
+        val isVod = isCurrentVod()
+        if (isVod) {
+            // Preserva o segundo exato do filme/episódio para continuar sem voltar ao 00:00!
+            val curPos = player?.currentPosition ?: 0L
+            if (curPos > 5_000L) {
+                channel.resumePositionMs = curPos
+                saveCurrentWatchProgress()
+            }
+
+            retryCount++
+            if (retryCount > 4) {
+                player?.stop()
+                hideBuffering()
+                txtErrorTitle.text = "Instabilidade no Servidor de Vídeo"
+                txtErrorMessage.text = "O servidor interrompeu temporariamente o envio deste título.\nSeu progresso foi salvo — clique em 'Tentar Novamente' para retomar."
+                txtErrorCountdown.text = "Dica: aguarde 3 segundos antes de tentar novamente."
+                errorLayout.visibility = View.VISIBLE
+                btnErrorRetry.requestFocus()
+                return
+            }
+
+            // Fecha a conexão anterior imediatamente para liberar o slot no servidor (evita HTTP 403!)
+            try {
+                player?.stop()
+            } catch (_: Throwable) {}
+
+            currentCandidateIndex = (currentCandidateIndex + 1) % streamCandidates.size
+            val nextUrl = streamCandidates[currentCandidateIndex]
+            val backoffMs = 2_200L * retryCount
+            android.util.Log.i("WDTECH_NETFLIX", "Recuperação VOD [$retryCount/4] em ${backoffMs}ms -> $nextUrl ($reason)")
+
+            showBufferingWithDebounce(100L, "ESTABILIZANDO CONEXÃO ($retryCount/4)...")
+            errorLayout.visibility = View.GONE
+
+            retryHandler.removeCallbacksAndMessages(null)
+            retryHandler.postDelayed({
+                if (!isFinishing && !isDestroyed) {
+                    startStreamInternal(channel, nextUrl)
+                }
+            }, backoffMs)
+            return
+        }
+
         currentCandidateIndex = (currentCandidateIndex + 1) % streamCandidates.size
         val nextUrl = streamCandidates[currentCandidateIndex]
         android.util.Log.i("WDTECH_NETFLIX", "Failover suave contínuo [Candidato ${currentCandidateIndex + 1}/${streamCandidates.size}] para: $nextUrl ($reason)")
-        
+
         // Estilo Netflix/UniTV: Mantém sempre a tela limpa com spinner de carregamento, sem popup bloqueante
         showBufferingWithDebounce(150L)
         errorLayout.visibility = View.GONE
-        
+
         retryHandler.removeCallbacksAndMessages(null)
         retryHandler.postDelayed({
             if (!isFinishing && !isDestroyed) {
                 startStreamInternal(channel, nextUrl)
             }
-        }, 250L)
+        }, 350L)
     }
 
     private fun startStream(channel: Channel, customUrl: String? = null) {
         cancelStallWatchdog()
         retryHandler.removeCallbacksAndMessages(null)
+        retryCount = 0
         streamCandidates = buildStreamCandidates(channel, customUrl)
         currentCandidateIndex = 0
         val targetUrl = streamCandidates.firstOrNull() ?: channel.streamUrl
@@ -510,21 +612,64 @@ class PlayerActivity : AppCompatActivity() {
         // Limpa estado de erro anterior
         retryHandler.removeCallbacksAndMessages(null)
         errorLayout.visibility = View.GONE
-        bufferingProgress.visibility = View.VISIBLE
 
-        val dataSourceFactory = com.mytv.app.network.TurboNetworkFactory.createDataSourceFactory(this)
+        val isVodMedia = targetUrl.endsWith(".mp4", ignoreCase = true) ||
+                         targetUrl.endsWith(".mkv", ignoreCase = true) ||
+                         targetUrl.contains("/movie/") ||
+                         targetUrl.contains("/series/") ||
+                         (currentChannel?.id?.startsWith("vod_") == true) ||
+                         (currentChannel?.category?.contains("Filmes", ignoreCase = true) == true) ||
+                         (currentChannel?.category?.contains("Séries", ignoreCase = true) == true)
 
-        val bufCfg = AppSettings.getBufferConfig(this)
-        val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(
-                bufCfg.minBufferMs,
-                bufCfg.maxBufferMs,
-                bufCfg.bufferForPlaybackMs,
-                bufCfg.afterRebufferMs
-            )
-            .setPrioritizeTimeOverSizeThresholds(true)
-            .setBackBuffer(0, false)
-            .build()
+        showBufferingWithDebounce(
+            delayMs = 150L,
+            customText = when {
+                isSeriesEpisode() -> "CARREGANDO EPISÓDIO..."
+                isVodMedia -> "CARREGANDO FILME..."
+                else -> "CONECTANDO SINAL..."
+            }
+        )
+
+        val dataSourceFactory = if (isVodMedia) {
+            com.mytv.app.network.TurboNetworkFactory.createVodDataSourceFactory(this)
+        } else {
+            com.mytv.app.network.TurboNetworkFactory.createDataSourceFactory(this)
+        }
+
+        // Recria o player se mudou de modo (TV Ao Vivo <-> Cinema VOD) para aplicar o LoadControl ideal
+        if (player != null && playerIsVodMode != isVodMedia) {
+            try {
+                player?.release()
+            } catch (_: Throwable) {}
+            player = null
+        }
+
+        val loadControl = if (isVodMedia) {
+            // Buffer Cinema Netflix: início rápido (1.5s), 90s de folga à frente e 15s de back-buffer para -15s instantâneo
+            DefaultLoadControl.Builder()
+                .setBufferDurationsMs(
+                    25_000,  // minBufferMs
+                    90_000,  // maxBufferMs (1m30s de proteção anti-travamento)
+                    1_500,   // bufferForPlaybackMs (abertura veloz)
+                    4_000    // bufferForPlaybackAfterRebufferMs (retomada estável sem engasgos)
+                )
+                .setTargetBufferBytes(32 * 1024 * 1024)
+                .setPrioritizeTimeOverSizeThresholds(true)
+                .setBackBuffer(15_000, true)
+                .build()
+        } else {
+            val bufCfg = AppSettings.getBufferConfig(this)
+            DefaultLoadControl.Builder()
+                .setBufferDurationsMs(
+                    bufCfg.minBufferMs,
+                    bufCfg.maxBufferMs,
+                    bufCfg.bufferForPlaybackMs,
+                    bufCfg.afterRebufferMs
+                )
+                .setPrioritizeTimeOverSizeThresholds(true)
+                .setBackBuffer(0, false)
+                .build()
+        }
 
         val trackSelector = androidx.media3.exoplayer.trackselection.DefaultTrackSelector(this).apply {
             setParameters(
@@ -546,13 +691,14 @@ class PlayerActivity : AppCompatActivity() {
             .setLoadControl(loadControl)
             .setTrackSelector(trackSelector)
             .build().apply {
+            playerIsVodMode = isVodMedia
             playWhenReady = true
             addListener(object : Player.Listener {
                 override fun onPlaybackStateChanged(state: Int) {
                     val activeCh = currentChannel ?: channel
                     when (state) {
                         Player.STATE_BUFFERING -> {
-                            showBufferingWithDebounce(500L)
+                            showBufferingWithDebounce(if (isCurrentVod()) 900L else 500L)
                             startStallWatchdog(activeCh)
                         }
                         Player.STATE_READY -> {
@@ -564,8 +710,9 @@ class PlayerActivity : AppCompatActivity() {
                                 val targetPos = activeCh.resumePositionMs
                                 activeCh.resumePositionMs = 0L
                                 this@apply.seekTo(targetPos)
-                                Toast.makeText(this@PlayerActivity, "Continuando de onde parou", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(this@PlayerActivity, "▶ Continuando de onde parou", Toast.LENGTH_SHORT).show()
                             }
+                            updatePlayerHUD(activeCh)
                             startProgressTracking()
                         }
                         Player.STATE_ENDED -> {
@@ -609,25 +756,22 @@ class PlayerActivity : AppCompatActivity() {
             setConstantBitrateSeekingEnabled(true)
         }
 
-        val isVodMedia = targetUrl.endsWith(".mp4", ignoreCase = true) ||
-                         targetUrl.endsWith(".mkv", ignoreCase = true) ||
-                         targetUrl.contains("/movie/") ||
-                         targetUrl.contains("/series/") ||
-                         (currentChannel?.category?.contains("Filmes", ignoreCase = true) == true) ||
-                         (currentChannel?.category?.contains("Séries", ignoreCase = true) == true)
-
         val mediaItemBuilder = MediaItem.Builder().setUri(targetUrl)
         if (targetUrl.endsWith(".ts") || targetUrl.contains(".ts?")) {
             mediaItemBuilder.setMimeType(MimeTypes.VIDEO_MP2T)
         }
         val mediaItem = mediaItemBuilder.build()
 
+        val vodErrorPolicy = androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(6)
+
         val mediaSource = if (targetUrl.contains(".m3u8")) {
             HlsMediaSource.Factory(dataSourceFactory)
                 .setAllowChunklessPreparation(false)
+                .setLoadErrorHandlingPolicy(vodErrorPolicy)
                 .createMediaSource(mediaItem)
         } else if (isVodMedia) {
-            androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(dataSourceFactory)
+            androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(dataSourceFactory, extractorsFactory)
+                .setLoadErrorHandlingPolicy(vodErrorPolicy)
                 .createMediaSource(mediaItem)
         } else {
             DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
@@ -637,9 +781,7 @@ class PlayerActivity : AppCompatActivity() {
         exo.stop()
         exo.clearMediaItems()
         exo.setPlaybackSpeed(1.0f)
-        if (!isVodMedia) {
-            startStallWatchdog(channel)
-        }
+        startStallWatchdog(channel)
         exo.setMediaSource(mediaSource)
         exo.prepare()
         exo.play()
@@ -854,7 +996,11 @@ class PlayerActivity : AppCompatActivity() {
     private fun showOverlayTemporarily() {
         overlayView.alpha = 1f
         overlayView.visibility = View.VISIBLE
-        // Não força foco em btnBack para evitar que comandos do controle remoto sejam interceptados
+        if (isCurrentVod()) {
+            currentChannel?.let { updatePlayerHUD(it) }
+            vodHudHandler.removeCallbacks(vodHudRunnable)
+            vodHudHandler.postDelayed(vodHudRunnable, 1000L)
+        }
 
         hideHandler.removeCallbacks(hideRunnable)
         hideHandler.postDelayed(hideRunnable, 6000)
@@ -894,13 +1040,19 @@ class PlayerActivity : AppCompatActivity() {
                     }
                 }
                 KeyEvent.KEYCODE_DPAD_UP -> {
-                    if (channelList.isNotEmpty()) {
+                    if (isCurrentVod()) {
+                        showOverlayTemporarily()
+                        return true
+                    } else if (channelList.isNotEmpty()) {
                         zapChannel(-1)
                         return true
                     }
                 }
                 KeyEvent.KEYCODE_DPAD_DOWN -> {
-                    if (channelList.isNotEmpty()) {
+                    if (isCurrentVod()) {
+                        showOverlayTemporarily()
+                        return true
+                    } else if (channelList.isNotEmpty()) {
                         zapChannel(1)
                         return true
                     }
@@ -940,7 +1092,7 @@ class PlayerActivity : AppCompatActivity() {
                 KeyEvent.KEYCODE_7, KeyEvent.KEYCODE_NUMPAD_7 -> { onNumericKeyPressed('7'); return true }
                 KeyEvent.KEYCODE_8, KeyEvent.KEYCODE_NUMPAD_8 -> { onNumericKeyPressed('8'); return true }
                 KeyEvent.KEYCODE_9, KeyEvent.KEYCODE_NUMPAD_9 -> { onNumericKeyPressed('9'); return true }
-                KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_INFO -> {
+                KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_INFO -> {
                     if (!isCurrentVod() && channelList.size > 1) {
                         showMiniChannelGuide()
                         return true
@@ -1240,6 +1392,7 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         cancelStallWatchdog()
+        vodHudHandler.removeCallbacks(vodHudRunnable)
         numericCommitRunnable?.let { numericHandler.removeCallbacks(it) }
         miniGuideDialog?.dismiss()
         super.onDestroy()
@@ -1248,6 +1401,7 @@ class PlayerActivity : AppCompatActivity() {
         retryHandler.removeCallbacksAndMessages(null)
         player?.release()
         player = null
+        playerIsVodMode = null
     }
 
     private var playerSettingsDialog: AlertDialog? = null

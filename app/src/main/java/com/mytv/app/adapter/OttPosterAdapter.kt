@@ -36,15 +36,21 @@ class OttPosterAdapter(
     override fun onBindViewHolder(holder: PosterViewHolder, position: Int) {
         val item = items[position]
 
+        holder.itemView.clipToOutline = true
         holder.txtTitle.text = item.name
 
         // Micro-badge discreto estilo Netflix
-        holder.txtTag.text = if (item.isSeries) "SÉRIE" else (if (item.name.contains("4K", ignoreCase = true)) "4K" else "FHD")
+        holder.txtTag.text = when {
+            item.isSeries -> "SÉRIE"
+            item.name.contains("4K", ignoreCase = true) || item.categoryName.contains("4K", ignoreCase = true) -> "4K"
+            else -> "HD"
+        }
         holder.txtRating.text = item.getFormattedRating()
 
         if (!item.posterUrl.isNullOrEmpty()) {
             holder.imgCover.load(item.posterUrl) {
-                crossfade(true)
+                crossfade(160)
+                size(240, 360)
                 placeholder(R.drawable.logo)
                 error(R.drawable.logo)
             }
@@ -52,14 +58,14 @@ class OttPosterAdapter(
             holder.imgCover.setImageResource(R.drawable.logo)
         }
 
-        // Foco e Escala Suave D-Pad estilo TV Box Premium
+        // Foco e Escala Suave D-Pad estilo Netflix / Apple TV+ (60fps)
         holder.itemView.setOnFocusChangeListener { _, hasFocus ->
             if (hasFocus) {
                 holder.itemView.animate()
-                    .scaleX(1.06f)
-                    .scaleY(1.06f)
-                    .translationZ(6f)
-                    .setDuration(140)
+                    .scaleX(1.075f)
+                    .scaleY(1.075f)
+                    .translationZ(10f)
+                    .setDuration(130)
                     .start()
                 holder.viewFocusRing.visibility = View.VISIBLE
                 onItemFocus(item)
@@ -68,7 +74,7 @@ class OttPosterAdapter(
                     .scaleX(1.0f)
                     .scaleY(1.0f)
                     .translationZ(0f)
-                    .setDuration(140)
+                    .setDuration(120)
                     .start()
                 holder.viewFocusRing.visibility = View.GONE
             }

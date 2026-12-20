@@ -17,6 +17,7 @@ object TurboNetworkFactory {
 
     private const val USER_AGENT = "Mozilla/5.0 (Linux; Android 10; TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/100.0.4896.127 Safari/537.36 IPTVSmartersPro/3.1.5 VLC/3.0.18"
     private var cachedOkHttpClient: OkHttpClient? = null
+    private var cachedVodOkHttpClient: OkHttpClient? = null
     private var lastDohState: Boolean? = null
 
     // DNS STB ativos e verificados para IPTV (Netflix, TV Antiga, V4)
@@ -195,6 +196,22 @@ object TurboNetworkFactory {
         return client
     }
 
+    @Synchronized
+    fun getVodOkHttpClient(context: Context): OkHttpClient {
+        val base = getOkHttpClient(context)
+        cachedVodOkHttpClient?.let { return it }
+        val vodClient = base.newBuilder()
+            .connectTimeout(12, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(12, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .build()
+        cachedVodOkHttpClient = vodClient
+        return vodClient
+    }
+
     fun createDataSourceFactory(context: Context): DataSource.Factory {
         val client = getOkHttpClient(context)
         val okHttpFactory = OkHttpDataSource.Factory(client)
@@ -210,8 +227,28 @@ object TurboNetworkFactory {
         return DefaultDataSource.Factory(context, okHttpFactory)
     }
 
+    /**
+     * DataSource dedicado para Filmes e Séries (MP4/MKV via HTTP 206 Range / Cloudflare Workers):
+     * - Timeouts amplos (12s conexão / 30s leitura) evitando desconexões no meio do filme
+     * - Sem cabeçalho Icy-MetaData (que pode ser rejeitado por CDNs de VOD)
+     */
+    fun createVodDataSourceFactory(context: Context): DataSource.Factory {
+        val client = getVodOkHttpClient(context)
+        val okHttpFactory = OkHttpDataSource.Factory(client)
+            .setUserAgent(USER_AGENT)
+            .setDefaultRequestProperties(
+                mapOf(
+                    "Accept" to "*/*",
+                    "Connection" to "keep-alive"
+                )
+            )
+
+        return DefaultDataSource.Factory(context, okHttpFactory)
+    }
+
     fun invalidateClient() {
         cachedOkHttpClient = null
+        cachedVodOkHttpClient = null
         lastDohState = null
     }
 }

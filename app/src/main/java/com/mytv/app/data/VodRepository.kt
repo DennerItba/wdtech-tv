@@ -12,6 +12,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
@@ -43,6 +44,8 @@ data class VodSeriesDetails(
 object VodRepository {
 
     private const val TAG = "VodRepository"
+    private const val DISK_CACHE_DIR = "wdtech_vod_cache_v1"
+    private const val DISK_CACHE_TTL_MS = 6L * 60L * 60L * 1000L // 6 horas
 
     private val SERVER_BASE get() = XtreamAccountManager.getServerBase()
     private val USERNAME get() = XtreamAccountManager.getUsername()
@@ -57,6 +60,30 @@ object VodRepository {
 
     private val yearRegex = Regex("""\(((?:19|20)\d{2})\)""")
 
+    private fun cacheDir(): File {
+        val dir = File(App.instance.cacheDir, DISK_CACHE_DIR)
+        if (!dir.exists()) dir.mkdirs()
+        return dir
+    }
+
+    private fun readDiskCache(key: String): String? {
+        return try {
+            val file = File(cacheDir(), "$key.json")
+            if (!file.exists()) return null
+            if (System.currentTimeMillis() - file.lastModified() > DISK_CACHE_TTL_MS) return null
+            file.readText(Charsets.UTF_8).takeIf { it.isNotBlank() }
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun writeDiskCache(key: String, content: String) {
+        try {
+            if (content.isBlank()) return
+            File(cacheDir(), "$key.json").writeText(content, Charsets.UTF_8)
+        } catch (_: Throwable) {}
+    }
+
     fun clearCache() {
         movieCategoriesCache.clear()
         seriesCategoriesCache.clear()
@@ -64,14 +91,77 @@ object VodRepository {
         categorySeriesCache.clear()
         movieDetailsCache.clear()
         seriesDetailsCache.clear()
+        try {
+            cacheDir().listFiles()?.forEach { it.delete() }
+        } catch (_: Throwable) {}
     }
 
-    fun getCachedMovies(categoryId: String): List<VodItem>? {
-        return categoryMoviesCache[categoryId.removePrefix("vod_cat_")]
+    fun getCachedMovieCategories(): List<VodCategory> {
+        if (movieCategoriesCache.isNotEmpty()) return movieCategoriesCache.toList()
+        val raw = readDiskCache("movie_cats") ?: return emptyList()
+        val parsed = parseMovieCategoriesJson(raw)
+        if (parsed.isNotEmpty()) {
+            movieCategoriesCache.clear()
+            movieCategoriesCache.addAll(parsed)
+        }
+        return parsed
     }
 
-    fun getCachedSeries(categoryId: String): List<VodItem>? {
-        return categorySeriesCache[categoryId.removePrefix("vod_series_cat_")]
+    fun getCachedSeriesCategories(): List<VodCategory> {
+        if (seriesCategoriesCache.isNotEmpty()) return seriesCategoriesCache.toList()
+        val raw = readDiskCache("series_cats") ?: return emptyList()
+        val parsed = parseSeriesCategoriesJson(raw)
+        if (parsed.isNotEmpty()) {
+            seriesCategoriesCache.clear()
+            seriesCategoriesCache.addAll(parsed)
+        }
+        return parsed
+    }
+
+    fun getCachedMovies(categoryId: String, categoryName: String = ""): List<VodItem>? {
+        val cleanId = categoryId.removePrefix("vod_cat_")
+        categoryMoviesCache[cleanId]?.let { return it }
+        val raw = readDiskCache("movies_$cleanId") ?: return null
+        val parsed = parseMoviesJson(raw, cleanId, categoryName)
+        if (parsed.isNotEmpty()) {
+            categoryMoviesCache[cleanId] = parsed
+            return parsed
+        }
+        return null
+    }
+
+    fun getCachedSeries(categoryId: String, categoryName: String = ""): List<VodItem>? {
+        val cleanId = categoryId.removePrefix("vod_series_cat_")
+        categorySeriesCache[cleanId]?.let { return it }
+        val raw = readDiskCache("series_$cleanId") ?: return null
+        val parsed = parseSeriesJson(raw, cleanId, categoryName)
+        if (parsed.isNotEmpty()) {
+            categorySeriesCache[cleanId] = parsed
+            return parsed
+        }
+        return null
+    }
+
+    /**
+     * Pré-aquecimento silencioso em segundo plano logo após abrir o Home Hub:
+     * carrega categorias e a 1ª prateleira de Filmes e Séries para abertura em 0ms (estilo Netflix).
+     */
+    suspend fun prewarmCatalog() = withContext(Dispatchers.IO) {
+        try {
+            val movieCats = getMovieCategories()
+            val firstMovie = movieCats.firstOrNull { !it.isAdult }
+            if (firstMovie != null && categoryMoviesCache[firstMovie.id] == null) {
+                getMoviesByCategory(firstMovie.id, firstMovie.name)
+            }
+            val seriesCats = getSeriesCategories()
+            val firstSeries = seriesCats.firstOrNull { !it.isAdult }
+            if (firstSeries != null && categorySeriesCache[firstSeries.id] == null) {
+                getSeriesByCategory(firstSeries.id, firstSeries.name)
+            }
+            Log.i(TAG, "Pré-aquecimento VOD concluído: ${movieCats.size} cats filmes, ${seriesCats.size} cats séries.")
+        } catch (t: Throwable) {
+            Log.w(TAG, "Pré-aquecimento VOD ignorado: ${t.message}")
+        }
     }
 
     private fun formatMovieCategoryName(rawName: String): String {
@@ -142,42 +232,102 @@ object VodRepository {
         return yearRegex.find(title)?.groupValues?.getOrNull(1) ?: ""
     }
 
+    private fun parseMovieCategoriesJson(jsonText: String): List<VodCategory> {
+        return try {
+            val array = JSONArray(jsonText)
+            val list = mutableListOf<VodCategory>()
+            val adultList = mutableListOf<VodCategory>()
+            for (i in 0 until array.length()) {
+                val obj = array.getJSONObject(i)
+                val id = obj.optString("category_id", "").trim()
+                val name = obj.optString("category_name", "").trim()
+                if (id.isEmpty() || name.isEmpty()) continue
+
+                val isAdult = name.contains("XXX", ignoreCase = true) ||
+                    name.contains("Adulto", ignoreCase = true) ||
+                    name.contains("+18", ignoreCase = true)
+
+                if (isAdult) {
+                    val cleanAdult = name.replace("❌", "").replace("[+18]", "").trim()
+                    adultList.add(VodCategory(id = id, name = "🔞 $cleanAdult [+18]", isAdult = true, isSeries = false))
+                } else {
+                    list.add(VodCategory(id = id, name = formatMovieCategoryName(name), isAdult = false, isSeries = false))
+                }
+            }
+            list.addAll(adultList)
+            list
+        } catch (_: Throwable) {
+            emptyList()
+        }
+    }
+
+    private fun parseMoviesJson(jsonText: String, cleanId: String, categoryName: String): List<VodItem> {
+        return try {
+            val array = JSONArray(jsonText)
+            val total = array.length()
+            val maxItems = 600
+            val list = ArrayList<VodItem>(minOf(total, maxItems))
+
+            // Percorre do final para o início: o servidor Xtream anexa os lançamentos mais novos no final!
+            for (i in (total - 1) downTo 0) {
+                if (list.size >= maxItems) break
+                val obj = array.getJSONObject(i)
+                val streamId = obj.optString("stream_id", "").trim()
+                val name = obj.optString("name", "").trim()
+                if (streamId.isEmpty() || name.isEmpty()) continue
+
+                val poster = obj.optString("stream_icon", "").trim().takeIf { it.startsWith("http") }
+                val ext = obj.optString("container_extension", "mp4").trim().ifEmpty { "mp4" }
+                val ratingRaw = obj.optString("rating", "").trim()
+                val rating = if (ratingRaw == "0" || ratingRaw == "0.0") "" else ratingRaw
+                val ratingScore = obj.optDouble("rating_5based", 0.0).toFloat()
+                val plot = obj.optString("plot", "").trim().takeIf { it.isNotEmpty() }
+                val jsonYear = obj.optString("year", "").trim()
+                val year = extractYear(name, jsonYear)
+
+                list.add(
+                    VodItem(
+                        id = streamId,
+                        name = name,
+                        posterUrl = poster,
+                        streamUrl = "$SERVER_BASE/movie/$USERNAME/$PASSWORD/$streamId.$ext",
+                        rating = rating,
+                        ratingScore = ratingScore,
+                        categoryId = cleanId,
+                        categoryName = categoryName,
+                        containerExtension = ext,
+                        plot = plot,
+                        genre = categoryName.ifEmpty { "Filme" },
+                        year = year,
+                        isSeries = false
+                    )
+                )
+            }
+            list
+        } catch (_: Throwable) {
+            emptyList()
+        }
+    }
+
     /**
-     * Carrega 100% das categorias reais de FILMES diretamente do servidor Xtream.
+     * Carrega 100% das categorias reais de FILMES diretamente do servidor Xtream (com cache em disco).
      */
     suspend fun getMovieCategories(): List<VodCategory> = withContext(Dispatchers.IO) {
         if (movieCategoriesCache.isNotEmpty()) {
             return@withContext movieCategoriesCache.toList()
+        }
+        val fromDisk = getCachedMovieCategories()
+        if (fromDisk.isNotEmpty()) {
+            return@withContext fromDisk
         }
 
         try {
             val urlStr = "$SERVER_BASE/player_api.php?username=$USERNAME&password=$PASSWORD&action=get_vod_categories"
             val jsonText = httpGet(urlStr)
             if (!jsonText.isNullOrEmpty()) {
-                val array = JSONArray(jsonText)
-                val list = mutableListOf<VodCategory>()
-                val adultList = mutableListOf<VodCategory>()
-
-                for (i in 0 until array.length()) {
-                    val obj = array.getJSONObject(i)
-                    val id = obj.optString("category_id", "").trim()
-                    val name = obj.optString("category_name", "").trim()
-                    if (id.isEmpty() || name.isEmpty()) continue
-
-                    val isAdult = name.contains("XXX", ignoreCase = true) ||
-                        name.contains("Adulto", ignoreCase = true) ||
-                        name.contains("+18", ignoreCase = true)
-
-                    if (isAdult) {
-                        val cleanAdult = name.replace("❌", "").replace("[+18]", "").trim()
-                        adultList.add(VodCategory(id = id, name = "🔞 $cleanAdult [+18]", isAdult = true, isSeries = false))
-                    } else {
-                        list.add(VodCategory(id = id, name = formatMovieCategoryName(name), isAdult = false, isSeries = false))
-                    }
-                }
-                list.addAll(adultList)
-
+                val list = parseMovieCategoriesJson(jsonText)
                 if (list.isNotEmpty()) {
+                    writeDiskCache("movie_cats", jsonText)
                     movieCategoriesCache.clear()
                     movieCategoriesCache.addAll(list)
                     Log.i(TAG, "Carregadas ${list.size} categorias REAIS de Filmes.")
@@ -192,55 +342,21 @@ object VodRepository {
     }
 
     /**
-     * Carrega filmes reais de uma categoria específica do servidor Xtream.
+     * Carrega filmes reais de uma categoria específica do servidor Xtream (mais recentes primeiro + cache em disco).
      */
     suspend fun getMoviesByCategory(categoryId: String, categoryName: String = ""): List<VodItem> = withContext(Dispatchers.IO) {
         val cleanId = categoryId.removePrefix("vod_cat_")
-        categoryMoviesCache[cleanId]?.let { return@withContext it }
+        getCachedMovies(cleanId, categoryName)?.let { return@withContext it }
 
         try {
             val urlStr = "$SERVER_BASE/player_api.php?username=$USERNAME&password=$PASSWORD&action=get_vod_streams&category_id=$cleanId"
             val jsonText = httpGet(urlStr, readTimeoutSec = 25)
             if (!jsonText.isNullOrEmpty()) {
-                val array = JSONArray(jsonText)
-                val list = ArrayList<VodItem>(minOf(array.length(), 800))
-                val limit = minOf(array.length(), 800)
-
-                // Percorre dos mais recentes para os mais antigos quando a lista for muito grande
-                for (i in 0 until limit) {
-                    val obj = array.getJSONObject(i)
-                    val streamId = obj.optString("stream_id", "").trim()
-                    val name = obj.optString("name", "").trim()
-                    if (streamId.isEmpty() || name.isEmpty()) continue
-
-                    val poster = obj.optString("stream_icon", "").trim().takeIf { it.startsWith("http") }
-                    val ext = obj.optString("container_extension", "mp4").trim().ifEmpty { "mp4" }
-                    val ratingRaw = obj.optString("rating", "").trim()
-                    val rating = if (ratingRaw == "0" || ratingRaw == "0.0") "" else ratingRaw
-                    val ratingScore = obj.optDouble("rating_5based", 0.0).toFloat()
-                    val plot = obj.optString("plot", "").trim().takeIf { it.isNotEmpty() }
-                    val year = extractYear(name)
-
-                    list.add(
-                        VodItem(
-                            id = streamId,
-                            name = name,
-                            posterUrl = poster,
-                            streamUrl = "$SERVER_BASE/movie/$USERNAME/$PASSWORD/$streamId.$ext",
-                            rating = rating,
-                            ratingScore = ratingScore,
-                            categoryId = cleanId,
-                            categoryName = categoryName,
-                            containerExtension = ext,
-                            plot = plot,
-                            genre = categoryName.ifEmpty { "Filme" },
-                            year = year,
-                            isSeries = false
-                        )
-                    )
-                }
-
+                val list = parseMoviesJson(jsonText, cleanId, categoryName)
                 if (list.isNotEmpty()) {
+                    if (jsonText.length < 3_500_000) {
+                        writeDiskCache("movies_$cleanId", jsonText)
+                    }
                     categoryMoviesCache[cleanId] = list
                     Log.i(TAG, "Categoria Filme [$cleanId] $categoryName: ${list.size} títulos reais carregados.")
                     return@withContext list
@@ -309,41 +425,100 @@ object VodRepository {
         null
     }
 
+    private fun parseSeriesCategoriesJson(jsonText: String): List<VodCategory> {
+        return try {
+            val array = JSONArray(jsonText)
+            val list = mutableListOf<VodCategory>()
+            val adultList = mutableListOf<VodCategory>()
+
+            for (i in 0 until array.length()) {
+                val obj = array.getJSONObject(i)
+                val id = obj.optString("category_id", "").trim()
+                val name = obj.optString("category_name", "").trim()
+                if (id.isEmpty() || name.isEmpty()) continue
+
+                val isAdult = name.contains("XXX", ignoreCase = true) ||
+                    name.contains("Adulto", ignoreCase = true) ||
+                    name.contains("+18", ignoreCase = true)
+
+                if (isAdult) {
+                    adultList.add(VodCategory(id = id, name = "🔞 $name [+18]", isAdult = true, isSeries = true))
+                } else {
+                    list.add(VodCategory(id = id, name = formatSeriesCategoryName(name), isAdult = false, isSeries = true))
+                }
+            }
+            list.addAll(adultList)
+            list
+        } catch (_: Throwable) {
+            emptyList()
+        }
+    }
+
+    private fun parseSeriesJson(jsonText: String, cleanId: String, categoryName: String): List<VodItem> {
+        return try {
+            val array = JSONArray(jsonText)
+            val total = array.length()
+            val maxItems = 600
+            val list = ArrayList<VodItem>(minOf(total, maxItems))
+
+            // Mais recentes primeiro (estilo Netflix)
+            for (i in (total - 1) downTo 0) {
+                if (list.size >= maxItems) break
+                val obj = array.getJSONObject(i)
+                val seriesId = obj.optString("series_id", "").trim()
+                val name = obj.optString("name", "").trim()
+                if (seriesId.isEmpty() || name.isEmpty()) continue
+
+                val cover = obj.optString("cover", "").trim().takeIf { it.startsWith("http") }
+                val ratingRaw = obj.optString("rating", "").trim()
+                val rating = if (ratingRaw == "0" || ratingRaw == "0.0") "" else ratingRaw
+                val ratingScore = obj.optDouble("rating_5based", 0.0).toFloat()
+                val plot = obj.optString("plot", "").trim().takeIf { it.isNotEmpty() }
+                val genre = obj.optString("genre", "").trim().takeIf { it.isNotEmpty() }
+                val releaseDate = obj.optString("releaseDate", "")
+
+                list.add(
+                    VodItem(
+                        id = seriesId,
+                        name = name,
+                        posterUrl = cover,
+                        rating = rating,
+                        ratingScore = ratingScore,
+                        categoryId = cleanId,
+                        categoryName = categoryName,
+                        plot = plot,
+                        genre = genre ?: categoryName.ifEmpty { "Série" },
+                        year = extractYear(name, releaseDate),
+                        isSeries = true,
+                        streamUrl = ""
+                    )
+                )
+            }
+            list
+        } catch (_: Throwable) {
+            emptyList()
+        }
+    }
+
     /**
-     * Carrega 100% das categorias reais de SÉRIES diretamente do servidor Xtream.
+     * Carrega 100% das categorias reais de SÉRIES diretamente do servidor Xtream (com cache em disco).
      */
     suspend fun getSeriesCategories(): List<VodCategory> = withContext(Dispatchers.IO) {
         if (seriesCategoriesCache.isNotEmpty()) {
             return@withContext seriesCategoriesCache.toList()
+        }
+        val fromDisk = getCachedSeriesCategories()
+        if (fromDisk.isNotEmpty()) {
+            return@withContext fromDisk
         }
 
         try {
             val urlStr = "$SERVER_BASE/player_api.php?username=$USERNAME&password=$PASSWORD&action=get_series_categories"
             val jsonText = httpGet(urlStr)
             if (!jsonText.isNullOrEmpty()) {
-                val array = JSONArray(jsonText)
-                val list = mutableListOf<VodCategory>()
-                val adultList = mutableListOf<VodCategory>()
-
-                for (i in 0 until array.length()) {
-                    val obj = array.getJSONObject(i)
-                    val id = obj.optString("category_id", "").trim()
-                    val name = obj.optString("category_name", "").trim()
-                    if (id.isEmpty() || name.isEmpty()) continue
-
-                    val isAdult = name.contains("XXX", ignoreCase = true) ||
-                        name.contains("Adulto", ignoreCase = true) ||
-                        name.contains("+18", ignoreCase = true)
-
-                    if (isAdult) {
-                        adultList.add(VodCategory(id = id, name = "🔞 $name [+18]", isAdult = true, isSeries = true))
-                    } else {
-                        list.add(VodCategory(id = id, name = formatSeriesCategoryName(name), isAdult = false, isSeries = true))
-                    }
-                }
-                list.addAll(adultList)
-
+                val list = parseSeriesCategoriesJson(jsonText)
                 if (list.isNotEmpty()) {
+                    writeDiskCache("series_cats", jsonText)
                     seriesCategoriesCache.clear()
                     seriesCategoriesCache.addAll(list)
                     Log.i(TAG, "Carregadas ${list.size} categorias REAIS de Séries.")
@@ -358,53 +533,21 @@ object VodRepository {
     }
 
     /**
-     * Carrega séries reais de uma categoria específica (Netflix, Prime, HBO Max, Disney+, Globoplay, Doramas, etc.).
+     * Carrega séries reais de uma categoria específica (mais recentes primeiro + cache em disco).
      */
     suspend fun getSeriesByCategory(categoryId: String, categoryName: String = ""): List<VodItem> = withContext(Dispatchers.IO) {
         val cleanId = categoryId.removePrefix("vod_series_cat_")
-        categorySeriesCache[cleanId]?.let { return@withContext it }
+        getCachedSeries(cleanId, categoryName)?.let { return@withContext it }
 
         try {
             val urlStr = "$SERVER_BASE/player_api.php?username=$USERNAME&password=$PASSWORD&action=get_series&category_id=$cleanId"
             val jsonText = httpGet(urlStr, readTimeoutSec = 25)
             if (!jsonText.isNullOrEmpty()) {
-                val array = JSONArray(jsonText)
-                val list = ArrayList<VodItem>(minOf(array.length(), 800))
-                val limit = minOf(array.length(), 800)
-
-                for (i in 0 until limit) {
-                    val obj = array.getJSONObject(i)
-                    val seriesId = obj.optString("series_id", "").trim()
-                    val name = obj.optString("name", "").trim()
-                    if (seriesId.isEmpty() || name.isEmpty()) continue
-
-                    val cover = obj.optString("cover", "").trim().takeIf { it.startsWith("http") }
-                    val ratingRaw = obj.optString("rating", "").trim()
-                    val rating = if (ratingRaw == "0" || ratingRaw == "0.0") "" else ratingRaw
-                    val ratingScore = obj.optDouble("rating_5based", 0.0).toFloat()
-                    val plot = obj.optString("plot", "").trim().takeIf { it.isNotEmpty() }
-                    val genre = obj.optString("genre", "").trim().takeIf { it.isNotEmpty() }
-                    val releaseDate = obj.optString("releaseDate", "")
-
-                    list.add(
-                        VodItem(
-                            id = seriesId,
-                            name = name,
-                            posterUrl = cover,
-                            rating = rating,
-                            ratingScore = ratingScore,
-                            categoryId = cleanId,
-                            categoryName = categoryName,
-                            plot = plot,
-                            genre = genre ?: categoryName.ifEmpty { "Série" },
-                            year = extractYear(name, releaseDate),
-                            isSeries = true,
-                            streamUrl = ""
-                        )
-                    )
-                }
-
+                val list = parseSeriesJson(jsonText, cleanId, categoryName)
                 if (list.isNotEmpty()) {
+                    if (jsonText.length < 3_500_000) {
+                        writeDiskCache("series_$cleanId", jsonText)
+                    }
                     categorySeriesCache[cleanId] = list
                     Log.i(TAG, "Categoria Série [$cleanId] $categoryName: ${list.size} títulos reais carregados.")
                     return@withContext list

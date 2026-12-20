@@ -144,7 +144,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var txtVodItemsCount: TextView
     private lateinit var rvVodGrid: RecyclerView
     private lateinit var ottVodPosterAdapter: OttPosterAdapter
+    private var imgVodPreviewBackdrop: ImageView? = null
     private var imgVodPreviewPoster: ImageView? = null
+    private var txtVodPreviewBadge: TextView? = null
     private var txtVodPreviewTitle: TextView? = null
     private var txtVodPreviewMeta: TextView? = null
     private var txtVodPreviewPlot: TextView? = null
@@ -215,6 +217,12 @@ class MainActivity : AppCompatActivity() {
         // Carrega dados de canais e EPG em segundo plano sem travar o looper principal
         preloadTvData()
 
+        // Pré-aquecimento silencioso do catálogo Netflix de Filmes e Séries (abertura em 0ms)
+        lifecycleScope.launch(Dispatchers.IO) {
+            delay(1800)
+            VodRepository.prewarmCatalog()
+        }
+
         // Verificação silenciosa de atualização
         try {
             AppUpdateManager.checkForUpdates(this, isManualCheck = false)
@@ -283,7 +291,9 @@ class MainActivity : AppCompatActivity() {
         txtVodItemsCount = findViewById(R.id.txt_vod_items_count)
         rvVodGrid = findViewById(R.id.rv_vod_grid)
         rvVodGrid.layoutManager = GridLayoutManager(this, 5)
+        imgVodPreviewBackdrop = findViewById(R.id.img_vod_preview_backdrop)
         imgVodPreviewPoster = findViewById(R.id.img_vod_preview_poster)
+        txtVodPreviewBadge = findViewById(R.id.txt_vod_preview_badge)
         txtVodPreviewTitle = findViewById(R.id.txt_vod_preview_title)
         txtVodPreviewMeta = findViewById(R.id.txt_vod_preview_meta)
         txtVodPreviewPlot = findViewById(R.id.txt_vod_preview_plot)
@@ -430,7 +440,7 @@ class MainActivity : AppCompatActivity() {
             layoutVodCatalogMode.visibility = View.GONE
             layoutSettingsMode.visibility = View.GONE
 
-            txtHomeVersion.text = "Versão 3.6.1"
+            txtHomeVersion.text = "Versão 3.7.0"
             txtDeviceKey.text = "Chave do dispositivo: " + getDeviceKey(this)
 
             Handler(Looper.getMainLooper()).postDelayed({
@@ -964,26 +974,31 @@ class MainActivity : AppCompatActivity() {
     // =========================================================================
     private fun updateVodHeroPreview(item: VodItem?) {
         if (item == null) {
+            txtVodPreviewBadge?.text = if (currentMode == ScreenMode.VOD_SERIES) "🍿 SÉRIES ON DEMAND" else "🎬 CINEMA HD"
             txtVodPreviewTitle?.text = if (currentMode == ScreenMode.VOD_SERIES) "Séries On Demand" else "Filmes On Demand"
             txtVodPreviewMeta?.text = "⭐ Catálogo Oficial HD / 4K • WDTECH TV"
             txtVodPreviewPlot?.text = "Selecione um título na grade e pressione OK para ver a sinopse completa e assistir."
             imgVodPreviewPoster?.setImageResource(R.drawable.logo)
+            imgVodPreviewBackdrop?.setImageDrawable(null)
             btnVodActionFav.text = "♡ Favoritar"
             return
         }
 
         txtVodPreviewTitle?.text = item.name
 
-        val qualityTag = when {
-            item.name.contains("4K", ignoreCase = true) || item.categoryName.contains("4K", ignoreCase = true) -> "4K UHD"
-            item.isSeries -> "SÉRIE HD"
-            else -> "FULL HD"
+        val is4k = item.name.contains("4K", ignoreCase = true) || item.categoryName.contains("4K", ignoreCase = true)
+        val isNew = item.year == "2026" || item.year == "2025" || item.categoryName.contains("Lançamento", ignoreCase = true)
+        txtVodPreviewBadge?.text = when {
+            item.isSeries -> "🍿 SÉRIE HD"
+            is4k -> "💎 4K UHD"
+            isNew -> "🔥 LANÇAMENTO"
+            else -> "🎬 FULL HD"
         }
+
         val metaParts = mutableListOf<String>()
         val ratingStr = item.getFormattedRating()
         if (ratingStr.isNotEmpty()) metaParts.add(ratingStr)
         if (!item.year.isNullOrBlank()) metaParts.add(item.year)
-        metaParts.add(qualityTag)
         if (item.categoryName.isNotBlank()) metaParts.add(item.categoryName)
         txtVodPreviewMeta?.text = metaParts.joinToString(" • ")
 
@@ -997,12 +1012,18 @@ class MainActivity : AppCompatActivity() {
 
         if (!item.posterUrl.isNullOrEmpty()) {
             imgVodPreviewPoster?.load(item.posterUrl) {
-                crossfade(true)
+                crossfade(160)
+                size(180, 260)
                 placeholder(R.drawable.logo)
                 error(R.drawable.logo)
             }
+            imgVodPreviewBackdrop?.load(item.posterUrl) {
+                crossfade(240)
+                size(480, 270)
+            }
         } else {
             imgVodPreviewPoster?.setImageResource(R.drawable.logo)
+            imgVodPreviewBackdrop?.setImageDrawable(null)
         }
 
         val isFav = com.mytv.app.data.UserLibraryRepository.isFavoriteVod(this, item.id, item.isSeries)
@@ -1026,16 +1047,55 @@ class MainActivity : AppCompatActivity() {
         val modeTitle = if (isSeries) "SÉRIES" else "FILMES"
         txtHeaderBreadcrumb.text = "WDTECH TV • $modeTitle"
         txtVodCategoryTitle.text = if (isSeries) "Séries" else "Filmes"
-        txtVodItemsCount.text = "Carregando catálogo..."
         txtVodEmpty?.visibility = View.GONE
-        pbVodLoading?.visibility = View.VISIBLE
 
         currentVodItems = emptyList()
         currentSelectedVodItem = null
+
+        // Abertura INSTANTÂNEA (0ms) se categorias já estão em RAM ou Cache em Disco!
+        val cachedCats = if (isSeries) {
+            VodRepository.getCachedSeriesCategories().map {
+                ChannelCategory(
+                    id = "vod_series_cat_${it.id}",
+                    name = it.name,
+                    iconRes = R.drawable.ic_series_vod,
+                    channels = emptyList(),
+                    isLocked = it.isAdult
+                )
+            }
+        } else {
+            VodRepository.getCachedMovieCategories().map {
+                ChannelCategory(
+                    id = "vod_cat_${it.id}",
+                    name = it.name,
+                    iconRes = R.drawable.ic_movie_vod,
+                    channels = emptyList(),
+                    isLocked = it.isAdult
+                )
+            }
+        }
+
+        if (cachedCats.isNotEmpty()) {
+            val merged = buildVodSpecialCategories(isSeries) + cachedCats
+            currentVodCategories = merged
+            sidebarAdapter.updateCategories(merged)
+            val firstReal = cachedCats.first()
+            sidebarAdapter.setSelectedCategory(firstReal)
+            onVodCategorySelected(firstReal, autoFocusGrid = false)
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (!isFinishing && !isDestroyed && (currentMode == ScreenMode.VOD_FILMES || currentMode == ScreenMode.VOD_SERIES)) {
+                    focusVodCategory(firstReal)
+                }
+            }, 120)
+            return
+        }
+
+        // Primeiro acesso absoluto (cache frio): busca do servidor com indicador suave
+        txtVodItemsCount.text = "Carregando catálogo..."
+        pbVodLoading?.visibility = View.VISIBLE
         ottVodPosterAdapter.updateItems(emptyList())
         updateVodHeroPreview(null)
 
-        // Exibe imediatamente as abas inteligentes enquanto carrega todas as categorias REAIS do servidor
         val specialCats = buildVodSpecialCategories(isSeries)
         currentVodCategories = specialCats
         sidebarAdapter.updateCategories(specialCats)
@@ -1075,7 +1135,7 @@ class MainActivity : AppCompatActivity() {
 
                 val firstReal = remoteCats.first()
                 sidebarAdapter.setSelectedCategory(firstReal)
-                onVodCategorySelected(firstReal)
+                onVodCategorySelected(firstReal, autoFocusGrid = false)
 
                 Handler(Looper.getMainLooper()).postDelayed({
                     if (!isFinishing && !isDestroyed && (currentMode == ScreenMode.VOD_FILMES || currentMode == ScreenMode.VOD_SERIES)) {
@@ -1207,8 +1267,8 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        // Exibição instantânea (0ms) se a categoria já estiver em cache na memória
-        val cachedItems = if (isSeries) VodRepository.getCachedSeries(rawId) else VodRepository.getCachedMovies(rawId)
+        // Exibição instantânea (0ms) se a categoria já estiver em RAM ou Cache em Disco
+        val cachedItems = if (isSeries) VodRepository.getCachedSeries(rawId, category.name) else VodRepository.getCachedMovies(rawId, category.name)
         if (!cachedItems.isNullOrEmpty()) {
             vodItemsJob?.cancel()
             pbVodLoading?.visibility = View.GONE
@@ -1643,7 +1703,7 @@ class MainActivity : AppCompatActivity() {
                 title = "Atualizações do App",
                 subtitle = "Verificar novas versões e novidades",
                 iconRes = R.drawable.ic_check_update,
-                badgeText = "v3.6.1",
+                badgeText = "v3.7.0",
                 description = "Verifica se há novas atualizações disponíveis no GitHub oficial da WDTECH TV. Atualizações automáticas trazem novos canais, correções de travamento e melhorias no player.",
                 actionButtonText = "Verificar Atualizações Agora (OK)"
             ),

@@ -1114,71 +1114,129 @@
                     android:layout_height="1dp"
                     android:background="@color/wd_side_border" />
 
-                <!-- HERO PREVIEW BAR ESTILO UNITV / NETFLIX -->
-                <LinearLayout
+                <!-- HERO PREVIEW BANNER PANORÂMICO ESTILO NETFLIX -->
+                <FrameLayout
                     android:id="@+id/layout_vod_preview"
                     android:layout_width="match_parent"
-                    android:layout_height="112dp"
-                    android:background="#0C1322"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingStart="20dp"
-                    android:paddingTop="10dp"
-                    android:paddingEnd="20dp"
-                    android:paddingBottom="10dp">
+                    android:layout_height="134dp"
+                    android:background="#080D18">
 
                     <ImageView
-                        android:id="@+id/img_vod_preview_poster"
-                        android:layout_width="64dp"
-                        android:layout_height="92dp"
-                        android:background="#162134"
-                        android:contentDescription="Capa selecionada"
-                        android:scaleType="centerCrop"
-                        android:src="@drawable/logo" />
+                        android:id="@+id/img_vod_preview_backdrop"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:alpha="0.32"
+                        android:contentDescription="Fundo cinematográfico"
+                        android:scaleType="centerCrop" />
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_netflix_hero_scrim" />
 
                     <LinearLayout
-                        android:layout_width="0dp"
+                        android:layout_width="match_parent"
                         android:layout_height="match_parent"
-                        android:layout_marginStart="16dp"
-                        android:layout_weight="1"
                         android:gravity="center_vertical"
-                        android:orientation="vertical">
+                        android:orientation="horizontal"
+                        android:paddingStart="20dp"
+                        android:paddingTop="10dp"
+                        android:paddingEnd="20dp"
+                        android:paddingBottom="10dp">
 
-                        <TextView
-                            android:id="@+id/txt_vod_preview_title"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:ellipsize="end"
-                            android:maxLines="1"
-                            android:text="Selecione um título no catálogo"
-                            android:textColor="#FFFFFF"
-                            android:textSize="17sp"
-                            android:textStyle="bold" />
+                        <FrameLayout
+                            android:layout_width="76dp"
+                            android:layout_height="110dp"
+                            android:background="@drawable/bg_netflix_poster_round"
+                            android:padding="1.5dp">
 
-                        <TextView
-                            android:id="@+id/txt_vod_preview_meta"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="3dp"
-                            android:ellipsize="end"
-                            android:maxLines="1"
-                            android:text="⭐ HD / 4K • Catálogo Completo Sob Demanda"
-                            android:textColor="#38BDF8"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
+                            <ImageView
+                                android:id="@+id/img_vod_preview_poster"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:contentDescription="Capa selecionada"
+                                android:scaleType="centerCrop"
+                                android:src="@drawable/logo" />
+                        </FrameLayout>
 
-                        <TextView
-                            android:id="@+id/txt_vod_preview_plot"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:ellipsize="end"
-                            android:maxLines="2"
-                            android:text="Navegue pelos pôsteres com o controle remoto e pressione OK para ver a sinopse completa e assistir."
-                            android:textColor="#94A3B8"
-                            android:textSize="11.5sp" />
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_marginStart="18dp"
+                            android:layout_weight="1"
+                            android:gravity="center_vertical"
+                            android:orientation="vertical">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <TextView
+                                    android:id="@+id/txt_vod_preview_badge"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:background="@drawable/badge_hd"
+                                    android:paddingStart="8dp"
+                                    android:paddingTop="2dp"
+                                    android:paddingEnd="8dp"
+                                    android:paddingBottom="2dp"
+                                    android:text="🎬 CINEMA HD"
+                                    android:textColor="#00E5FF"
+                                    android:textSize="10sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/txt_vod_preview_meta"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="10dp"
+                                    android:layout_weight="1"
+                                    android:ellipsize="end"
+                                    android:maxLines="1"
+                                    android:text="⭐ HD / 4K • Catálogo Completo Sob Demanda"
+                                    android:textColor="#FCD34D"
+                                    android:textSize="12sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+
+                            <TextView
+                                android:id="@+id/txt_vod_preview_title"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="Selecione um título no catálogo"
+                                android:textColor="#FFFFFF"
+                                android:textSize="19sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/txt_vod_preview_plot"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="3dp"
+                                android:ellipsize="end"
+                                android:maxLines="2"
+                                android:text="Navegue pelos pôsteres com o controle remoto e pressione OK para ver a sinopse completa e assistir."
+                                android:textColor="#CBD5E1"
+                                android:textSize="11.5sp" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="[OK] Detalhes e Assistir   •   [←] Categorias   •   [↑] Buscar / Ordenar / Favoritar"
+                                android:textColor="#64748B"
+                                android:textSize="10sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
                     </LinearLayout>
-                </LinearLayout>
+                </FrameLayout>
 
                 <View
                     android:layout_width="match_parent"
