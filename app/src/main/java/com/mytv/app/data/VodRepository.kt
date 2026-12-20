@@ -14,9 +14,9 @@ import java.util.concurrent.ConcurrentHashMap
 
 object VodRepository {
 
-    private const val SERVER_BASE = "http://cdn9.my:80"
-    private const val USERNAME = "726hjvc"
-    private const val PASSWORD = "693bjjz"
+    private val SERVER_BASE get() = XtreamAccountManager.getServerBase()
+    private val USERNAME get() = XtreamAccountManager.getUsername()
+    private val PASSWORD get() = XtreamAccountManager.getPassword()
 
     // Caches em memória para navegação ágil no controle remoto
     private val movieCategoriesCache = mutableListOf<VodCategory>()
@@ -410,18 +410,88 @@ object VodRepository {
         )
     }
 
+    /**
+     * Pesquisa inteligente de Filmes ou Séries no catálogo em cache e diretamente na API do servidor.
+     */
+    suspend fun searchVod(query: String, isSeries: Boolean): List<VodItem> = withContext(Dispatchers.IO) {
+        val q = query.trim().lowercase()
+        if (q.length < 2) return@withContext emptyList()
+
+        // 1. Busca instantânea em todas as categorias já em cache
+        val cachedPool = if (isSeries) categorySeriesCache.values.flatten() else categoryMoviesCache.values.flatten()
+        val cachedHits = cachedPool.filter { it.name.lowercase().contains(q) }.distinctBy { it.id }
+        if (cachedHits.size >= 15) return@withContext cachedHits.take(60)
+
+        // 2. Busca ampla no acervo completo do servidor Xtream
+        try {
+            val action = if (isSeries) "get_series" else "get_vod_streams"
+            val urlStr = "$SERVER_BASE/player_api.php?username=$USERNAME&password=$PASSWORD&action=$action"
+            val jsonText = httpGet(urlStr)
+            if (!jsonText.isNullOrEmpty()) {
+                val array = JSONArray(jsonText)
+                val results = mutableListOf<VodItem>()
+                for (i in 0 until array.length()) {
+                    val obj = array.getJSONObject(i)
+                    val name = obj.optString("name", "").trim()
+                    if (!name.lowercase().contains(q)) continue
+                    if (isSeries) {
+                        val sid = obj.optString("series_id", "")
+                        if (sid.isNotEmpty()) {
+                            results.add(
+                                VodItem(
+                                    id = sid,
+                                    name = name,
+                                    posterUrl = obj.optString("cover").takeIf { it.isNotEmpty() },
+                                    rating = obj.optString("rating", ""),
+                                    ratingScore = obj.optDouble("rating_5based", 0.0).toFloat(),
+                                    categoryId = obj.optString("category_id", ""),
+                                    categoryName = "Séries",
+                                    plot = obj.optString("plot").takeIf { it.isNotEmpty() },
+                                    genre = obj.optString("genre").takeIf { it.isNotEmpty() } ?: "Série",
+                                    year = obj.optString("releaseDate", "").take(4).ifEmpty { "2025" },
+                                    isSeries = true,
+                                    streamUrl = ""
+                                )
+                            )
+                        }
+                    } else {
+                        val sid = obj.optString("stream_id", "")
+                        val ext = obj.optString("container_extension", "mp4").ifEmpty { "mp4" }
+                        if (sid.isNotEmpty()) {
+                            results.add(
+                                VodItem(
+                                    id = sid,
+                                    name = name,
+                                    posterUrl = obj.optString("stream_icon").takeIf { it.isNotEmpty() },
+                                    rating = obj.optString("rating", ""),
+                                    ratingScore = obj.optDouble("rating_5based", 0.0).toFloat(),
+                                    categoryId = obj.optString("category_id", ""),
+                                    categoryName = "Filmes",
+                                    streamUrl = "$SERVER_BASE/movie/$USERNAME/$PASSWORD/$sid.$ext",
+                                    isSeries = false,
+                                    containerExtension = ext
+                                )
+                            )
+                        }
+                    }
+                    if (results.size >= 60) break
+                }
+                if (results.isNotEmpty()) return@withContext results
+            }
+        } catch (_: Throwable) {}
+
+        cachedHits
+    }
+
     private fun httpGet(urlStr: String): String? {
         return try {
-            val url = URL(urlStr)
-            val conn = (url.openConnection() as HttpURLConnection).apply {
-                connectTimeout = 6000
-                readTimeout = 8000
-                setRequestProperty("User-Agent", "IPTVSmartersPro")
-            }
-            if (conn.responseCode == HttpURLConnection.HTTP_OK) {
-                conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            } else {
-                null
+            val client = com.mytv.app.network.TurboNetworkFactory.getOkHttpClient(com.mytv.app.App.instance)
+            val request = okhttp3.Request.Builder()
+                .url(urlStr)
+                .header("User-Agent", "IPTVSmartersPro/3.1.5 VLC/3.0.18")
+                .build()
+            client.newCall(request).execute().use { resp ->
+                if (resp.isSuccessful) resp.body?.string() else null
             }
         } catch (_: Exception) {
             null

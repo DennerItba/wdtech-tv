@@ -19,9 +19,9 @@ import java.net.URL
 object ChannelRepository {
 
     private const val TAG = "ChannelRepository"
-    private const val SERVER_BASE = "http://cdn9.my:80"
-    private const val USERNAME = "726hjvc"
-    private const val PASSWORD = "693bjjz"
+    private val SERVER_BASE get() = XtreamAccountManager.getServerBase()
+    private val USERNAME get() = XtreamAccountManager.getUsername()
+    private val PASSWORD get() = XtreamAccountManager.getPassword()
     private const val LIVE_CACHE_FILE = "live_channels_cache.json"
 
     @Volatile
@@ -32,6 +32,15 @@ object ChannelRepository {
     private val lock = Any()
 
     fun getActiveServerHost(): String = activeServerHost
+
+    fun clearCache() {
+        synchronized(lock) {
+            cachedCategories = null
+            try {
+                File(App.instance.filesDir, LIVE_CACHE_FILE).delete()
+            } catch (_: Exception) {}
+        }
+    }
 
     fun getCategories(): List<ChannelCategory> {
         cachedCategories?.let { return it }
@@ -247,22 +256,26 @@ object ChannelRepository {
                 val num = String.format("%02d", chList.size + 1)
                 val chId = if (meta.id == "cat_jogos_dia") "ch_jogos_$sid" else "ch_$sid"
 
+                val streamUrl = "$SERVER_BASE/live/$USERNAME/$PASSWORD/$sid.ts"
+                val baseHost = XtreamAccountManager.getServerHost()
+                val backups = mutableListOf(
+                    "http://$upstream:80/live/$USERNAME/$PASSWORD/$sid.ts",
+                    "$SERVER_BASE/$USERNAME/$PASSWORD/$sid.ts",
+                    "$SERVER_BASE/$USERNAME/$PASSWORD/$sid.m3u8",
+                    "http://$upstream:80/$USERNAME/$PASSWORD/$sid.m3u8",
+                    "http://$baseHost/$USERNAME/$PASSWORD/$sid"
+                ).distinct()
+
                 chList.add(
                     Channel(
                         id = chId,
                         number = num,
                         title = title,
                         category = meta.name,
-                        streamUrl = "$SERVER_BASE/live/$USERNAME/$PASSWORD/$sid.ts",
+                        streamUrl = streamUrl,
                         logoUrl = logo,
                         quality = quality,
-                        backupUrls = listOf(
-                            "http://$upstream:80/live/$USERNAME/$PASSWORD/$sid.ts",
-                            "$SERVER_BASE/$USERNAME/$PASSWORD/$sid.ts",
-                            "$SERVER_BASE/$USERNAME/$PASSWORD/$sid.m3u8",
-                            "http://$upstream:80/$USERNAME/$PASSWORD/$sid.m3u8",
-                            "http://cdn9.my/$USERNAME/$PASSWORD/$sid"
-                        )
+                        backupUrls = backups
                     )
                 )
             }

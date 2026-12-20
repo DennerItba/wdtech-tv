@@ -173,6 +173,8 @@ class MainActivity : AppCompatActivity() {
     private var currentVodCategories: List<ChannelCategory> = emptyList()
     private var currentSelectedVodCategory: ChannelCategory? = null
     private var currentSelectedVodItem: VodItem? = null
+    private var currentVodItems: List<VodItem> = emptyList()
+    private var currentVodSortMode: Int = 0 // 0=Padrão, 1=Melhor Avaliados, 2=A-Z
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -402,7 +404,7 @@ class MainActivity : AppCompatActivity() {
             layoutVodCatalogMode.visibility = View.GONE
             layoutSettingsMode.visibility = View.GONE
 
-            txtHomeVersion.text = "Versão 3.3.4"
+            txtHomeVersion.text = "Versão 3.4.0"
             txtDeviceKey.text = "Chave do dispositivo: " + getDeviceKey(this)
 
             Handler(Looper.getMainLooper()).postDelayed({
@@ -616,24 +618,18 @@ class MainActivity : AppCompatActivity() {
             showHomeHub()
         }
         btnTvSearch?.setOnClickListener {
-            Toast.makeText(this, "Navegue pela lista de canais", Toast.LENGTH_SHORT).show()
-            focusFirstChannel()
+            showChannelSearchDialog()
         }
         btnTvFavorite?.setOnClickListener {
             currentPlayingChannel?.let { ch ->
-                val prefs = getSharedPreferences("wd_favorites", Context.MODE_PRIVATE)
-                val favSet = prefs.getStringSet("fav_channel_ids", mutableSetOf())?.toMutableSet() ?: mutableSetOf()
-                val isFav = favSet.contains(ch.id)
-                if (isFav) {
-                    favSet.remove(ch.id)
-                    btnTvFavorite?.text = "♡ Favoritar"
-                    Toast.makeText(this, "Canal removido dos Favoritos", Toast.LENGTH_SHORT).show()
-                } else {
-                    favSet.add(ch.id)
+                val added = com.mytv.app.data.UserLibraryRepository.toggleFavoriteChannel(this, ch.id)
+                if (added) {
                     btnTvFavorite?.text = "♥ Favoritado"
                     Toast.makeText(this, "Canal adicionado aos Favoritos!", Toast.LENGTH_SHORT).show()
+                } else {
+                    btnTvFavorite?.text = "♡ Favoritar"
+                    Toast.makeText(this, "Canal removido dos Favoritos", Toast.LENGTH_SHORT).show()
                 }
-                prefs.edit().putStringSet("fav_channel_ids", favSet).apply()
             }
         }
         btnTvFullscreen?.setOnClickListener {
@@ -641,16 +637,13 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnRailSearch.setOnClickListener {
-            Toast.makeText(this, "Navegue pela lista de canais", Toast.LENGTH_SHORT).show()
-            focusFirstChannel()
+            showChannelSearchDialog()
         }
         btnRailFavorites.setOnClickListener {
-            val favs = tvCategories.find { it.id == "cat_favoritos" } ?: tvCategories.firstOrNull()
-            favs?.let { setTvCategory(it) }
+            openFavoriteChannelsCategory()
         }
         btnRailRecents.setOnClickListener {
-            val todos = tvCategories.find { it.id == "cat_tv_todos" } ?: tvCategories.firstOrNull()
-            todos?.let { setTvCategory(it) }
+            openRecentChannelsCategory()
         }
 
         val openCats = View.OnClickListener {
@@ -936,8 +929,9 @@ class MainActivity : AppCompatActivity() {
         val modeTitle = if (isSeries) "SÉRIES" else "FILMES"
         txtHeaderBreadcrumb.text = "WDTECH TV • $modeTitle"
 
-        // 1. Apresenta categorias instantâneas de plataformas
-        val instantCats = if (isSeries) {
+        // 1. Apresenta categorias inteligentes (Continuar Assistindo + Favoritos) + plataformas
+        val specialCats = buildVodSpecialCategories(isSeries)
+        val instantCats = specialCats + if (isSeries) {
             VodRepository.getFallbackSeriesCategories().map {
                 ChannelCategory(id = "vod_series_cat_${it.id}", name = it.name, iconRes = R.drawable.ic_series_vod, channels = emptyList())
             }
@@ -950,7 +944,7 @@ class MainActivity : AppCompatActivity() {
         currentVodCategories = instantCats
         sidebarAdapter.updateCategories(instantCats)
 
-        val firstCat = instantCats.firstOrNull()
+        val firstCat = instantCats.firstOrNull { !it.id.startsWith("vod_special_") } ?: instantCats.firstOrNull()
         if (firstCat != null) {
             sidebarAdapter.setSelectedCategory(firstCat)
             onVodCategorySelected(firstCat)
@@ -976,11 +970,41 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             if (remoteCats.isNotEmpty() && (currentMode == ScreenMode.VOD_FILMES || currentMode == ScreenMode.VOD_SERIES)) {
-                currentVodCategories = remoteCats
-                sidebarAdapter.updateCategories(remoteCats)
-                val active = remoteCats.find { it.id == currentSelectedVodCategory?.id } ?: remoteCats.first()
+                val merged = buildVodSpecialCategories(isSeries) + remoteCats
+                currentVodCategories = merged
+                sidebarAdapter.updateCategories(merged)
+                val active = merged.find { it.id == currentSelectedVodCategory?.id } ?: remoteCats.first()
                 sidebarAdapter.setSelectedCategory(active)
             }
+        }
+    }
+
+    private fun buildVodSpecialCategories(isSeries: Boolean): List<ChannelCategory> {
+        val icon = if (isSeries) R.drawable.ic_series_vod else R.drawable.ic_movie_vod
+        val continueCount = com.mytv.app.data.WatchProgressRepository.getContinueWatchingList(this)
+            .count { it.isSeries == isSeries && it.streamUrl.isNotEmpty() }
+        val favCount = com.mytv.app.data.UserLibraryRepository.getFavoriteVods(this, isSeries).size
+        return listOf(
+            ChannelCategory(
+                id = "vod_special_continue",
+                name = "▶ Continuar Assistindo ($continueCount)",
+                iconRes = icon,
+                channels = emptyList()
+            ),
+            ChannelCategory(
+                id = "vod_special_favorites",
+                name = "❤️ Meus Favoritos ($favCount)",
+                iconRes = icon,
+                channels = emptyList()
+            )
+        )
+    }
+
+    private fun applyVodSort(items: List<VodItem>): List<VodItem> {
+        return when (currentVodSortMode) {
+            1 -> items.sortedByDescending { it.ratingScore }
+            2 -> items.sortedBy { it.name.lowercase() }
+            else -> items
         }
     }
 
@@ -1010,12 +1034,51 @@ class MainActivity : AppCompatActivity() {
 
         val isSeries = (currentMode == ScreenMode.VOD_SERIES)
 
-        // Carrega itens instantâneos da categoria para nunca ficar tela preta/vazia
-        val instantItems = if (isSeries) {
-            VodRepository.getFallbackSeries(rawId)
-        } else {
-            VodRepository.getFallbackMovies(rawId)
+        // Categorias inteligentes locais: Continuar Assistindo e Meus Favoritos
+        if (category.id == "vod_special_continue") {
+            vodFetchJob?.cancel()
+            val progressList = com.mytv.app.data.WatchProgressRepository.getContinueWatchingList(this)
+                .filter { it.isSeries == isSeries && it.streamUrl.isNotEmpty() }
+            val items = progressList.map { wp ->
+                VodItem(
+                    id = wp.mediaId,
+                    name = "${wp.title} (${wp.progressPercent}%)",
+                    posterUrl = wp.coverImage,
+                    streamUrl = wp.streamUrl,
+                    rating = "${wp.progressPercent}%",
+                    ratingScore = 5f,
+                    categoryId = "vod_special_continue",
+                    categoryName = wp.category,
+                    plot = "Progresso salvo em ${wp.progressPercent}%. Pressione OK para continuar exatamente de onde parou.",
+                    isSeries = false // Reproduz diretamente o stream salvo com resumePositionMs
+                )
+            }
+            currentVodItems = items
+            ottVodPosterAdapter.updateItems(items)
+            txtVodItemsCount.text = "${items.size} em andamento"
+            if (items.isEmpty()) {
+                Toast.makeText(this, "Nenhum título em andamento ainda.", Toast.LENGTH_SHORT).show()
+            }
+            return
         }
+
+        if (category.id == "vod_special_favorites") {
+            vodFetchJob?.cancel()
+            val favs = applyVodSort(com.mytv.app.data.UserLibraryRepository.getFavoriteVods(this, isSeries))
+            currentVodItems = favs
+            ottVodPosterAdapter.updateItems(favs)
+            txtVodItemsCount.text = "${favs.size} Favoritos"
+            if (favs.isEmpty()) {
+                Toast.makeText(this, "Nenhum favorito salvo. Selecione um título e clique em Favoritos!", Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+
+        // Carrega itens instantâneos da categoria para nunca ficar tela preta/vazia
+        val instantItems = applyVodSort(
+            if (isSeries) VodRepository.getFallbackSeries(rawId) else VodRepository.getFallbackMovies(rawId)
+        )
+        currentVodItems = instantItems
         ottVodPosterAdapter.updateItems(instantItems)
         txtVodItemsCount.text = "${instantItems.size} Títulos"
 
@@ -1028,24 +1091,49 @@ class MainActivity : AppCompatActivity() {
                 VodRepository.getMoviesByCategory(rawId, category.name)
             }
             if (remoteItems.isNotEmpty() && currentSelectedVodCategory?.id == category.id) {
-                ottVodPosterAdapter.updateItems(remoteItems)
-                txtVodItemsCount.text = "${remoteItems.size} Títulos"
+                val sorted = applyVodSort(remoteItems)
+                currentVodItems = sorted
+                ottVodPosterAdapter.updateItems(sorted)
+                txtVodItemsCount.text = "${sorted.size} Títulos"
             }
         }
     }
 
     private fun setupVodModeListeners() {
         btnVodSearch.setOnClickListener {
-            Toast.makeText(this, "Pesquisa de títulos em catálogo", Toast.LENGTH_SHORT).show()
+            showVodSearchDialog(currentMode == ScreenMode.VOD_SERIES)
         }
         btnVodActionMenu.setOnClickListener {
             showHomeHub()
         }
         btnVodActionSort.setOnClickListener {
-            Toast.makeText(this, "Ordenado por: Mais Populares", Toast.LENGTH_SHORT).show()
+            currentVodSortMode = (currentVodSortMode + 1) % 3
+            val label = when (currentVodSortMode) {
+                1 -> "Melhor Avaliados ★"
+                2 -> "Ordem Alfabética (A–Z)"
+                else -> "Padrão do Catálogo"
+            }
+            val sorted = applyVodSort(currentVodItems)
+            currentVodItems = sorted
+            ottVodPosterAdapter.updateItems(sorted)
+            Toast.makeText(this, "Ordenado por: $label", Toast.LENGTH_SHORT).show()
         }
         btnVodActionFav.setOnClickListener {
-            Toast.makeText(this, "Favoritos do Catálogo", Toast.LENGTH_SHORT).show()
+            val item = currentSelectedVodItem
+            if (item == null) {
+                val favCat = currentVodCategories.find { it.id == "vod_special_favorites" }
+                favCat?.let {
+                    sidebarAdapter.setSelectedCategory(it)
+                    onVodCategorySelected(it)
+                }
+                return@setOnClickListener
+            }
+            val added = com.mytv.app.data.UserLibraryRepository.toggleFavoriteVod(this, item)
+            val msg = if (added) "❤️ '${item.name}' salvo em Favoritos!" else "Removido dos Favoritos"
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+            if (currentSelectedVodCategory?.id == "vod_special_favorites") {
+                currentSelectedVodCategory?.let { onVodCategorySelected(it) }
+            }
         }
 
         btnVodSearch.setOnKeyListener { _, keyCode, event ->
@@ -1058,29 +1146,44 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openVodPlayer(item: VodItem) {
+        if (item.categoryId == "vod_special_continue") {
+            val saved = com.mytv.app.data.WatchProgressRepository.getProgress(this, item.id)
+            val ch = saved?.toChannel() ?: item.toChannel()
+            openFullScreenPlayer(ch)
+            return
+        }
         if (item.isSeries) {
             lifecycleScope.launch {
                 val seasons = VodRepository.getSeriesInfo(item.id)
-                val firstEp = seasons.firstOrNull()?.episodes?.firstOrNull()
-                if (firstEp != null) {
-                    val epChannel = Channel(
-                        id = "vod_ep_${firstEp.id}",
-                        number = "🍿",
-                        title = "${item.name} - ${firstEp.getDisplayName()}",
-                        category = "Séries • ${item.categoryName}",
-                        streamUrl = firstEp.streamUrl,
-                        logoUrl = item.posterUrl,
-                        description = firstEp.plot ?: item.plot ?: "",
-                        quality = "FHD",
-                        isHls = firstEp.streamUrl.contains(".m3u8")
-                    )
-                    openFullScreenPlayer(epChannel)
+                val firstSeason = seasons.firstOrNull()
+                val firstEp = firstSeason?.episodes?.firstOrNull()
+                if (firstSeason != null && firstEp != null) {
+                    val epChannels = firstSeason.episodes.map { ep ->
+                        val saved = com.mytv.app.data.WatchProgressRepository.getProgress(this@MainActivity, "vod_ep_${ep.id}")
+                        Channel(
+                            id = "vod_ep_${ep.id}",
+                            number = "E${ep.episodeNum}",
+                            title = "${item.name} - ${ep.getDisplayName()}",
+                            category = "Séries • ${item.categoryName}",
+                            streamUrl = ep.streamUrl,
+                            logoUrl = item.posterUrl,
+                            description = ep.plot ?: item.plot ?: "",
+                            quality = "FHD",
+                            isHls = ep.streamUrl.contains(".m3u8"),
+                            resumePositionMs = saved?.positionMs ?: 0L
+                        )
+                    }
+                    openFullScreenPlayer(epChannels.first(), epChannels)
                 } else {
                     showSeriesEpisodesDialog(item)
                 }
             }
         } else {
             val channel = item.toChannel()
+            val saved = com.mytv.app.data.WatchProgressRepository.getProgress(this, channel.id)
+            if (saved != null && saved.positionMs > 15_000L) {
+                channel.resumePositionMs = saved.positionMs
+            }
             openFullScreenPlayer(channel)
         }
     }
@@ -1122,24 +1225,34 @@ class MainActivity : AppCompatActivity() {
         rvSeasons?.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         rvEpisodes?.layoutManager = LinearLayoutManager(this, LinearLayoutManager.VERTICAL, false)
 
+        var activeSeasonEpisodes: List<com.mytv.app.model.VodEpisode> = emptyList()
+
         val episodeAdapter = EpisodeAdapter(emptyList()) { ep ->
             dialog.dismiss()
-            val epChannel = Channel(
-                id = "vod_ep_${ep.id}",
-                number = "🍿",
-                title = "${series.name} - ${ep.getDisplayName()}",
-                category = "Séries • ${series.categoryName}",
-                streamUrl = ep.streamUrl,
-                logoUrl = series.posterUrl,
-                description = ep.plot ?: series.plot ?: "",
-                quality = "FHD",
-                isHls = ep.streamUrl.contains(".m3u8")
-            )
-            openFullScreenPlayer(epChannel)
+            val seasonChannels = activeSeasonEpisodes.map { e ->
+                val saved = com.mytv.app.data.WatchProgressRepository.getProgress(this, "vod_ep_${e.id}")
+                Channel(
+                    id = "vod_ep_${e.id}",
+                    number = "E${e.episodeNum}",
+                    title = "${series.name} - ${e.getDisplayName()}",
+                    category = "Séries • ${series.categoryName}",
+                    streamUrl = e.streamUrl,
+                    logoUrl = series.posterUrl,
+                    description = e.plot ?: series.plot ?: "",
+                    quality = "FHD",
+                    isHls = e.streamUrl.contains(".m3u8"),
+                    resumePositionMs = saved?.positionMs ?: 0L
+                )
+            }
+            val selected = seasonChannels.find { it.id == "vod_ep_${ep.id}" } ?: seasonChannels.firstOrNull()
+            if (selected != null) {
+                openFullScreenPlayer(selected, seasonChannels)
+            }
         }
         rvEpisodes?.adapter = episodeAdapter
 
         val seasonAdapter = SeasonAdapter(emptyList()) { season ->
+            activeSeasonEpisodes = season.episodes
             episodeAdapter.updateEpisodes(season.episodes)
         }
         rvSeasons?.adapter = seasonAdapter
@@ -1150,6 +1263,7 @@ class MainActivity : AppCompatActivity() {
                 seasonAdapter.updateSeasons(seasons)
                 val firstSeason = seasons.firstOrNull()
                 if (firstSeason != null) {
+                    activeSeasonEpisodes = firstSeason.episodes
                     episodeAdapter.updateEpisodes(firstSeason.episodes)
                 }
             }
@@ -1210,7 +1324,7 @@ class MainActivity : AppCompatActivity() {
                 title = "Atualizações do App",
                 subtitle = "Verificar novas versões e novidades",
                 iconRes = R.drawable.ic_check_update,
-                badgeText = "v3.3.4",
+                badgeText = "v3.4.0",
                 description = "Verifica se há novas atualizações disponíveis no GitHub oficial da WDTECH TV. Atualizações automáticas trazem novos canais, correções de travamento e melhorias no player.",
                 actionButtonText = "Verificar Atualizações Agora (OK)"
             ),
@@ -1444,25 +1558,34 @@ class MainActivity : AppCompatActivity() {
         val sid = channel.id.removePrefix("ch_").removePrefix("ch_jogos_")
             .ifEmpty { Regex("""/(\d+)(?:\.ts|\.m3u8)?$""").find(channel.streamUrl)?.groupValues?.get(1) ?: "" }
         val activeHost = ChannelRepository.getActiveServerHost()
+        val base = com.mytv.app.data.XtreamAccountManager.getServerBase(this)
+        val baseHost = com.mytv.app.data.XtreamAccountManager.getServerHost(this)
+        val user = com.mytv.app.data.XtreamAccountManager.getUsername(this)
+        val pass = com.mytv.app.data.XtreamAccountManager.getPassword(this)
 
         if (sid.isNotEmpty()) {
-            // 1º) CDN9 TS Direto Ultra Rápido (1.38s — abertura instantânea)
-            result.add("http://cdn9.my:80/live/726hjvc/693bjjz/$sid.ts")
+            // 1º) Servidor Principal TS Direto Ultra Rápido
+            result.add("$base/live/$user/$pass/$sid.ts")
 
-            // 2º) Servidor Upstream Oficial TS (1.40s — atualizado dinamicamente via API)
-            result.add("http://$activeHost:80/live/726hjvc/693bjjz/$sid.ts")
+            // 2º) Servidor Upstream Oficial TS (atualizado dinamicamente via API)
+            val u2 = "http://$activeHost:80/live/$user/$pass/$sid.ts"
+            if (!result.contains(u2)) result.add(u2)
 
-            // 3º) CDN9 TS Rota Alternativa (1.59s)
-            result.add("http://cdn9.my:80/726hjvc/693bjjz/$sid.ts")
+            // 3º) Rota Alternativa TS
+            val u3 = "$base/$user/$pass/$sid.ts"
+            if (!result.contains(u3)) result.add(u3)
 
-            // 4º) CDN9 HLS M3U8 Fallback
-            result.add("http://cdn9.my:80/726hjvc/693bjjz/$sid.m3u8")
+            // 4º) HLS M3U8 Fallback
+            val u4 = "$base/$user/$pass/$sid.m3u8"
+            if (!result.contains(u4)) result.add(u4)
 
             // 5º) Servidor Upstream HLS M3U8 Fallback
-            result.add("http://$activeHost:80/726hjvc/693bjjz/$sid.m3u8")
+            val u5 = "http://$activeHost:80/$user/$pass/$sid.m3u8"
+            if (!result.contains(u5)) result.add(u5)
 
-            // 6º) CDN9 Raw Stream
-            result.add("http://cdn9.my/726hjvc/693bjjz/$sid")
+            // 6º) Raw Stream Fallback
+            val u6 = "http://$baseHost/$user/$pass/$sid"
+            if (!result.contains(u6)) result.add(u6)
         }
 
         if (channel.streamUrl.isNotEmpty() && !result.contains(channel.streamUrl)) {
@@ -1510,6 +1633,11 @@ class MainActivity : AppCompatActivity() {
         if (isFinishing || isDestroyed) return
 
         currentPlayingChannel = channel
+
+        // Salva canal no histórico de recentes e atualiza estado do botão Favoritar
+        com.mytv.app.data.UserLibraryRepository.addRecentChannel(this, channel.id)
+        val isFav = com.mytv.app.data.UserLibraryRepository.isFavoriteChannel(this, channel.id)
+        btnTvFavorite?.text = if (isFav) "♥ Favoritado" else "♡ Favoritar"
 
         // Salva canal nas preferências como último assistido
         getSharedPreferences("wdtechtv_prefs", Context.MODE_PRIVATE)
@@ -1564,18 +1692,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun openFullScreenPlayer(channel: Channel) {
+    private fun openFullScreenPlayer(channel: Channel, customChannelList: List<Channel>? = null) {
         zapHandler.removeCallbacksAndMessages(null)
         cancelPreviewWatchdog()
         exoPlayer?.stop()
         exoPlayer?.clearMediaItems()
         previewLoadingLayout.visibility = View.GONE
 
-        val channelsInScope = if (currentMode == ScreenMode.TV) {
-            currentTvCategory?.channels?.filter { it.streamUrl.isNotEmpty() }
-                ?: listOf(channel)
-        } else {
-            listOf(channel)
+        val channelsInScope = when {
+            !customChannelList.isNullOrEmpty() -> customChannelList
+            currentMode == ScreenMode.TV -> currentTvCategory?.channels?.filter { it.streamUrl.isNotEmpty() } ?: listOf(channel)
+            else -> listOf(channel)
         }
 
         val currentIndex = channelsInScope.indexOfFirst { it.id == channel.id }.coerceAtLeast(0)
@@ -1714,6 +1841,274 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
+    // =========================================================================
+    // BUSCA INTELIGENTE, FAVORITOS, RECENTES & GERENCIADOR DE CONTA XTREAM
+    // =========================================================================
+    private fun openFavoriteChannelsCategory() {
+        val favIds = com.mytv.app.data.UserLibraryRepository.getFavoriteChannelIds(this)
+        val allChannels = tvCategories.filter { !it.isLocked && it.id != "cat_tv_todos" }
+            .flatMap { it.channels }.distinctBy { it.id }
+        val favChannels = allChannels.filter { favIds.contains(it.id) }
+        if (favChannels.isEmpty()) {
+            Toast.makeText(this, "Nenhum canal favoritado ainda. Clique em '♡ Favoritar' no canal desejado!", Toast.LENGTH_LONG).show()
+            return
+        }
+        val favCat = ChannelCategory(
+            id = "cat_favoritos",
+            name = "⭐ Meus Favoritos (${favChannels.size})",
+            iconRes = R.drawable.ic_all_channels,
+            channels = favChannels
+        )
+        setTvCategory(favCat, autoFocusChannel = true)
+    }
+
+    private fun openRecentChannelsCategory() {
+        val recentIds = com.mytv.app.data.UserLibraryRepository.getRecentChannelIds(this)
+        val allById = tvCategories.filter { !it.isLocked }
+            .flatMap { it.channels }.associateBy { it.id }
+        val recentChannels = recentIds.mapNotNull { allById[it] }
+        if (recentChannels.isEmpty()) {
+            Toast.makeText(this, "Nenhum canal assistido recentemente ainda.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val recCat = ChannelCategory(
+            id = "cat_recentes",
+            name = "🕒 Assistidos Recentemente (${recentChannels.size})",
+            iconRes = R.drawable.ic_all_channels,
+            channels = recentChannels
+        )
+        setTvCategory(recCat, autoFocusChannel = true)
+    }
+
+    private fun showChannelSearchDialog() {
+        val allChannels = tvCategories.filter { !it.isLocked && it.id != "cat_tv_todos" }
+            .flatMap { it.channels }.distinctBy { it.id }
+
+        val ctx = this
+        val container = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(44, 36, 44, 32)
+            setBackgroundColor(Color.parseColor("#0B1325"))
+        }
+
+        val titleView = TextView(ctx).apply {
+            text = "🔍 Buscar Canais ao Vivo (${allChannels.size} disponíveis)"
+            setTextColor(Color.WHITE)
+            textSize = 20f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        }
+
+        val input = android.widget.EditText(ctx).apply {
+            hint = "Digite o nome do canal (ex: Globo, Premiere, HBO, ESPN)..."
+            setHintTextColor(Color.parseColor("#7A93B2"))
+            setTextColor(Color.WHITE)
+            textSize = 16f
+            isSingleLine = true
+            setBackgroundColor(Color.parseColor("#13203B"))
+            setPadding(24, 18, 24, 18)
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            lp.topMargin = 18
+            layoutParams = lp
+        }
+
+        val listView = android.widget.ListView(ctx).apply {
+            divider = ColorDrawable(Color.parseColor("#1F3052"))
+            dividerHeight = 1
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.52).toInt())
+            lp.topMargin = 14
+            layoutParams = lp
+        }
+
+        var filtered = allChannels.take(40)
+        val labels = mutableListOf<String>().apply {
+            addAll(filtered.map { "${it.number} • ${it.title}  [${it.category}]" })
+        }
+        val listAdapter = object : android.widget.ArrayAdapter<String>(ctx, android.R.layout.simple_list_item_1, labels) {
+            override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
+                val v = super.getView(position, convertView, parent) as TextView
+                v.setTextColor(Color.WHITE)
+                v.textSize = 15f
+                v.setPadding(18, 14, 18, 14)
+                return v
+            }
+        }
+        listView.adapter = listAdapter
+
+        container.addView(titleView)
+        container.addView(input)
+        container.addView(listView)
+
+        val dialog = Dialog(ctx)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(container)
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.72).toInt(),
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+
+        input.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                val q = s?.toString()?.trim()?.lowercase().orEmpty()
+                filtered = if (q.isEmpty()) {
+                    allChannels.take(40)
+                } else {
+                    allChannels.filter {
+                        it.title.lowercase().contains(q) || it.category.lowercase().contains(q) || it.number.contains(q)
+                    }.take(60)
+                }
+                labels.clear()
+                labels.addAll(filtered.map { "${it.number} • ${it.title}  [${it.category}]" })
+                listAdapter.notifyDataSetChanged()
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+
+        listView.setOnItemClickListener { _, _, position, _ ->
+            val picked = filtered.getOrNull(position) ?: return@setOnItemClickListener
+            dialog.dismiss()
+            val searchCat = ChannelCategory(
+                id = "cat_search_result",
+                name = "🔍 Busca (${filtered.size})",
+                iconRes = R.drawable.ic_all_channels,
+                channels = filtered
+            )
+            setTvCategory(searchCat, autoFocusChannel = false)
+            playChannelPreview(picked)
+            openFullScreenPlayer(picked, filtered)
+        }
+
+        dialog.show()
+        input.requestFocus()
+    }
+
+    private fun showVodSearchDialog(isSeries: Boolean) {
+        val ctx = this
+        val labelType = if (isSeries) "Séries" else "Filmes"
+        val container = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(44, 36, 44, 32)
+            setBackgroundColor(Color.parseColor("#0B1325"))
+        }
+
+        val titleView = TextView(ctx).apply {
+            text = "🔍 Buscar em $labelType"
+            setTextColor(Color.WHITE)
+            textSize = 20f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        }
+
+        val inputRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            lp.topMargin = 18
+            layoutParams = lp
+        }
+
+        val input = android.widget.EditText(ctx).apply {
+            hint = "Digite o nome do título (mín. 2 letras)..."
+            setHintTextColor(Color.parseColor("#7A93B2"))
+            setTextColor(Color.WHITE)
+            textSize = 16f
+            isSingleLine = true
+            setBackgroundColor(Color.parseColor("#13203B"))
+            setPadding(24, 16, 24, 16)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+
+        val btnGo = Button(ctx).apply {
+            text = "BUSCAR"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#007BFF"))
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            lp.marginStart = 12
+            layoutParams = lp
+        }
+        inputRow.addView(input)
+        inputRow.addView(btnGo)
+
+        val statusTxt = TextView(ctx).apply {
+            text = "Digite e pressione BUSCAR (ou Enter) para pesquisar em todo o catálogo."
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 13f
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            lp.topMargin = 10
+            layoutParams = lp
+        }
+
+        val listView = android.widget.ListView(ctx).apply {
+            divider = ColorDrawable(Color.parseColor("#1F3052"))
+            dividerHeight = 1
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.48).toInt())
+            lp.topMargin = 12
+            layoutParams = lp
+        }
+
+        var results = emptyList<VodItem>()
+        val labels = mutableListOf<String>()
+        val listAdapter = object : android.widget.ArrayAdapter<String>(ctx, android.R.layout.simple_list_item_1, labels) {
+            override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
+                val v = super.getView(position, convertView, parent) as TextView
+                v.setTextColor(Color.WHITE)
+                v.textSize = 15f
+                v.setPadding(18, 14, 18, 14)
+                return v
+            }
+        }
+        listView.adapter = listAdapter
+
+        container.addView(titleView)
+        container.addView(inputRow)
+        container.addView(statusTxt)
+        container.addView(listView)
+
+        val dialog = Dialog(ctx)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(container)
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.72).toInt(),
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+
+        fun runSearch() {
+            val q = input.text.toString().trim()
+            if (q.length < 2) {
+                Toast.makeText(ctx, "Digite pelo menos 2 letras", Toast.LENGTH_SHORT).show()
+                return
+            }
+            statusTxt.text = "⏳ Pesquisando '$q' no servidor..."
+            lifecycleScope.launch {
+                val found = VodRepository.searchVod(q, isSeries)
+                results = found
+                labels.clear()
+                labels.addAll(found.map { "${it.name}  (${it.getFormattedRating()})" })
+                listAdapter.notifyDataSetChanged()
+                statusTxt.text = if (found.isEmpty()) "Nenhum título encontrado para '$q'." else "✅ ${found.size} títulos encontrados:"
+                if (found.isNotEmpty()) {
+                    currentVodItems = found
+                    ottVodPosterAdapter.updateItems(found)
+                    txtVodCategoryTitle.text = "🔍 Busca: $q"
+                    txtVodItemsCount.text = "${found.size} Títulos"
+                }
+            }
+        }
+
+        btnGo.setOnClickListener { runSearch() }
+        input.setOnEditorActionListener { _, _, _ ->
+            runSearch()
+            true
+        }
+
+        listView.setOnItemClickListener { _, _, position, _ ->
+            val picked = results.getOrNull(position) ?: return@setOnItemClickListener
+            dialog.dismiss()
+            if (picked.isSeries) showSeriesEpisodesDialog(picked) else openVodPlayer(picked)
+        }
+
+        dialog.show()
+        input.requestFocus()
+    }
+
     private fun showAccountDialog() {
         val dialog = Dialog(this)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -1722,15 +2117,145 @@ class MainActivity : AppCompatActivity() {
         dialog.window?.setDimAmount(0.75f)
 
         val txtMsg = dialog.findViewById<TextView>(R.id.txt_dialog_exit_message)
-        val btnVoltar = dialog.findViewById<Button>(R.id.btn_dialog_exit_nao)
+        val btnConfig = dialog.findViewById<Button>(R.id.btn_dialog_exit_nao)
         val btnOk = dialog.findViewById<Button>(R.id.btn_dialog_exit_sim)
 
-        txtMsg?.text = "Conta • Assinatura Ativa\n\nChave: ${getDeviceKey(this)}\nServidor: cdn9.my:80\nStatus: Conectado e Ativo"
-        btnVoltar?.visibility = View.GONE
+        val devKey = getDeviceKey(this)
+        val serverBase = com.mytv.app.data.XtreamAccountManager.getServerBase(this)
+        val user = com.mytv.app.data.XtreamAccountManager.getUsername(this)
+
+        txtMsg?.text = "👤 Minha Conta WDTECH TV\n\n⏳ Consultando status real no servidor...\n\nChave: $devKey\nServidor: $serverBase\nUsuário: $user"
+
+        btnConfig?.visibility = View.VISIBLE
+        btnConfig?.text = "⚙ Trocar Login"
+        btnConfig?.setOnClickListener {
+            dialog.dismiss()
+            showXtreamLoginDialog()
+        }
+
         btnOk?.text = "Fechar"
         btnOk?.setOnClickListener { dialog.dismiss() }
         btnOk?.requestFocus()
         dialog.show()
+
+        lifecycleScope.launch {
+            val status = com.mytv.app.data.XtreamAccountManager.fetchAccountStatus(this@MainActivity)
+            if (dialog.isShowing && !isFinishing) {
+                txtMsg?.text = if (status != null) {
+                    buildString {
+                        append("👤 Minha Conta WDTECH TV\n\n")
+                        append("• Status: ${status.status}\n")
+                        append("• Validade: ${status.expirationFormatted}\n")
+                        append("• Telas Conectadas: ${status.activeConnections} / ${status.maxConnections}\n")
+                        append("• Usuário: ${status.username}\n")
+                        append("• Servidor: ${status.serverBase}\n")
+                        append("• Upstream Ativo: ${status.upstreamHost}\n")
+                        append("• Chave do Dispositivo: $devKey")
+                    }
+                } else {
+                    "👤 Minha Conta WDTECH TV\n\n• Chave: $devKey\n• Servidor: $serverBase\n• Usuário: $user\n• Status: Sem resposta do servidor"
+                }
+            }
+        }
+    }
+
+    private fun showXtreamLoginDialog() {
+        val ctx = this
+        val container = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(44, 36, 44, 32)
+            setBackgroundColor(Color.parseColor("#0B1325"))
+        }
+
+        val title = TextView(ctx).apply {
+            text = "⚙ Configurar Conta / Servidor Xtream"
+            setTextColor(Color.WHITE)
+            textSize = 20f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        }
+
+        fun makeInput(hintText: String, initial: String, isPassword: Boolean = false): android.widget.EditText {
+            return android.widget.EditText(ctx).apply {
+                hint = hintText
+                setText(initial)
+                setHintTextColor(Color.parseColor("#7A93B2"))
+                setTextColor(Color.WHITE)
+                textSize = 15f
+                isSingleLine = true
+                if (isPassword) {
+                    inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                }
+                setBackgroundColor(Color.parseColor("#13203B"))
+                setPadding(22, 16, 22, 16)
+                val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                lp.topMargin = 14
+                layoutParams = lp
+            }
+        }
+
+        val edtServer = makeInput("Servidor (ex: http://cdn9.my:80)", com.mytv.app.data.XtreamAccountManager.getServerBase(ctx))
+        val edtUser = makeInput("Usuário", com.mytv.app.data.XtreamAccountManager.getUsername(ctx))
+        val edtPass = makeInput("Senha", com.mytv.app.data.XtreamAccountManager.getPassword(ctx), isPassword = true)
+
+        val btnRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            lp.topMargin = 22
+            layoutParams = lp
+        }
+
+        val btnSave = Button(ctx).apply {
+            text = "SALVAR & SINCRONIZAR"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#007BFF"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val btnReset = Button(ctx).apply {
+            text = "PADRÃO WDTECH"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#334155"))
+            val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            lp.marginStart = 12
+            layoutParams = lp
+        }
+        btnRow.addView(btnSave)
+        btnRow.addView(btnReset)
+
+        container.addView(title)
+        container.addView(edtServer)
+        container.addView(edtUser)
+        container.addView(edtPass)
+        container.addView(btnRow)
+
+        val dialog = Dialog(ctx)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(container)
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.62).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
+
+        btnSave.setOnClickListener {
+            com.mytv.app.data.XtreamAccountManager.saveAccount(
+                ctx,
+                edtServer.text.toString(),
+                edtUser.text.toString(),
+                edtPass.text.toString()
+            )
+            dialog.dismiss()
+            ChannelRepository.clearCache()
+            VodRepository.clearCache()
+            reloadApplicationData()
+        }
+
+        btnReset.setOnClickListener {
+            com.mytv.app.data.XtreamAccountManager.resetToDefault(ctx)
+            dialog.dismiss()
+            ChannelRepository.clearCache()
+            VodRepository.clearCache()
+            reloadApplicationData()
+            Toast.makeText(ctx, "Conta padrão WDTECH restaurada!", Toast.LENGTH_SHORT).show()
+        }
+
+        dialog.show()
+        edtServer.requestFocus()
     }
 
     private fun showPlaylistDialog() {
@@ -1744,13 +2269,15 @@ class MainActivity : AppCompatActivity() {
         val btnVoltar = dialog.findViewById<Button>(R.id.btn_dialog_exit_nao)
         val btnOk = dialog.findViewById<Button>(R.id.btn_dialog_exit_sim)
 
+        val serverBase = com.mytv.app.data.XtreamAccountManager.getServerBase(this)
+        val totalChannels = tvCategories.filter { !it.isLocked && it.id != "cat_tv_todos" }.sumOf { it.channels.size }
         val info = buildString {
             append("📡 Servidores IPTV Ativos (Auto-Sync em Tempo Real):\n\n")
-            append("1º 🟢 CDN9 TS Ultra Rápido:\n   http://cdn9.my:80/live/...\n\n")
+            append("1º 🟢 Primário TS Ultra Rápido:\n   $serverBase/live/...\n\n")
             append("2º 🟢 Servidor Upstream Dinâmico:\n   http://${ChannelRepository.getActiveServerHost()}:80/live/...\n\n")
-            append("3º 🟡 Fallback HLS M3U8 (CDN9 + Upstream)\n\n")
-            append("⚙️ DNS STB Integrados (Anti-Bloqueio):\n   173.208.207.156 • 158 • 157 • 178.156.242.193\n")
-            append("⚡ Auto-Atualização de Canais Ativa (2.658 canais sincronizados)")
+            append("3º 🟡 Fallback HLS M3U8 Automático\n\n")
+            append("⚙️ DNS STB Ativos (Anti-Bloqueio):\n   173.208.207.156 • 173.208.207.158 • 173.208.207.157\n")
+            append("⚡ Auto-Atualização Ativa ($totalChannels canais sincronizados)")
         }
         txtMsg?.text = info
         btnVoltar?.visibility = View.GONE

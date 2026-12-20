@@ -355,17 +355,23 @@ class PlayerActivity : AppCompatActivity() {
         if (channelList.isEmpty()) return
         val newIndex = (currentChannelIndex + direction).coerceIn(0, channelList.size - 1)
         if (newIndex == currentChannelIndex) return
+        zapToIndex(newIndex)
+    }
+
+    private fun zapToIndex(newIndex: Int) {
+        if (newIndex < 0 || newIndex >= channelList.size) return
         currentChannelIndex = newIndex
         val nextChannel = channelList[newIndex]
+        nextEpisodePromptShown = false
 
         val enriched = if (nextChannel.currentProgram == null || !nextChannel.hasPlayback) {
             com.mytv.app.data.EpgRepository.enrichChannel(nextChannel)
         } else nextChannel
         this.currentChannel = enriched
+        com.mytv.app.data.UserLibraryRepository.addRecentChannel(this, enriched.id)
 
         updatePlayerHUD(enriched)
 
-        // Atualiza controles de Playback
         if (enriched.hasPlayback) {
             txtPlaybackBadge.visibility = View.VISIBLE
             layoutPlaybackControls.visibility = View.VISIBLE
@@ -374,7 +380,6 @@ class PlayerActivity : AppCompatActivity() {
             layoutPlaybackControls.visibility = View.GONE
         }
 
-        // Inicia a nova transmissão imediatamente
         startStream(enriched, null)
         showOverlayTemporarily()
         Toast.makeText(this, "CH ${enriched.number} • ${enriched.title}", Toast.LENGTH_SHORT).show()
@@ -410,34 +415,42 @@ class PlayerActivity : AppCompatActivity() {
         val sid = channel.id.removePrefix("ch_").removePrefix("ch_jogos_")
             .ifEmpty { Regex("""/(\d+)(?:\.ts|\.m3u8)?$""").find(customUrl ?: channel.streamUrl)?.groupValues?.get(1) ?: "" }
         val activeHost = com.mytv.app.data.ChannelRepository.getActiveServerHost()
+        val base = com.mytv.app.data.XtreamAccountManager.getServerBase(this)
+        val baseHost = com.mytv.app.data.XtreamAccountManager.getServerHost(this)
+        val user = com.mytv.app.data.XtreamAccountManager.getUsername(this)
+        val pass = com.mytv.app.data.XtreamAccountManager.getPassword(this)
 
         if (!customUrl.isNullOrEmpty()) {
             result.add(customUrl)
         }
 
-        if (sid.isNotEmpty()) {
-            // 1º) CDN9 TS Direto Ultra Rápido (1.38s — abertura instantânea sem esperar bloco de 4MB)
-            val u1 = "http://cdn9.my:80/live/726hjvc/693bjjz/$sid.ts"
+        val isVod = channel.id.startsWith("vod_") ||
+            (customUrl ?: channel.streamUrl).contains("/movie/") ||
+            (customUrl ?: channel.streamUrl).contains("/series/")
+
+        if (sid.isNotEmpty() && !isVod) {
+            // 1º) Servidor Principal TS Direto Ultra Rápido
+            val u1 = "$base/live/$user/$pass/$sid.ts"
             if (!result.contains(u1)) result.add(u1)
 
-            // 2º) Servidor Upstream Oficial TS (1.40s — atualizado dinamicamente via API)
-            val u2 = "http://$activeHost:80/live/726hjvc/693bjjz/$sid.ts"
+            // 2º) Servidor Upstream Oficial TS (atualizado dinamicamente via API)
+            val u2 = "http://$activeHost:80/live/$user/$pass/$sid.ts"
             if (!result.contains(u2)) result.add(u2)
 
-            // 3º) CDN9 TS Rota Alternativa (1.59s)
-            val u3 = "http://cdn9.my:80/726hjvc/693bjjz/$sid.ts"
+            // 3º) Rota Alternativa TS
+            val u3 = "$base/$user/$pass/$sid.ts"
             if (!result.contains(u3)) result.add(u3)
 
-            // 4º) CDN9 HLS M3U8 Fallback
-            val u4 = "http://cdn9.my:80/726hjvc/693bjjz/$sid.m3u8"
+            // 4º) HLS M3U8 Fallback
+            val u4 = "$base/$user/$pass/$sid.m3u8"
             if (!result.contains(u4)) result.add(u4)
 
             // 5º) Servidor Upstream HLS M3U8 Fallback
-            val u5 = "http://$activeHost:80/726hjvc/693bjjz/$sid.m3u8"
+            val u5 = "http://$activeHost:80/$user/$pass/$sid.m3u8"
             if (!result.contains(u5)) result.add(u5)
 
-            // 6º) CDN9 Raw Stream
-            val u6 = "http://cdn9.my/726hjvc/693bjjz/$sid"
+            // 6º) Raw Stream Fallback
+            val u6 = "http://$baseHost/$user/$pass/$sid"
             if (!result.contains(u6)) result.add(u6)
         }
 
@@ -562,7 +575,10 @@ class PlayerActivity : AppCompatActivity() {
                             if (dur > 0) {
                                 com.mytv.app.data.WatchProgressRepository.removeProgress(this@PlayerActivity, activeCh.id)
                             }
-                            if (!isPlaybackMode) {
+                            if (isSeriesEpisode() && currentChannelIndex + 1 < channelList.size) {
+                                Toast.makeText(this@PlayerActivity, "⏭ Iniciando próximo episódio...", Toast.LENGTH_SHORT).show()
+                                zapToIndex(currentChannelIndex + 1)
+                            } else if (!isPlaybackMode && !isCurrentVod()) {
                                 triggerAutoFailover(activeCh, "Stream finalizado pelo servidor (EOF)")
                             }
                         }
@@ -570,6 +586,10 @@ class PlayerActivity : AppCompatActivity() {
                             hideBuffering()
                         }
                     }
+                }
+
+                override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                    updateRealTechOsd(videoSize.width, videoSize.height)
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
@@ -910,8 +930,24 @@ class PlayerActivity : AppCompatActivity() {
                     currentChannel?.let { if (it.hasPlayback) forward(60) }
                     return true
                 }
+                KeyEvent.KEYCODE_0, KeyEvent.KEYCODE_NUMPAD_0 -> { onNumericKeyPressed('0'); return true }
+                KeyEvent.KEYCODE_1, KeyEvent.KEYCODE_NUMPAD_1 -> { onNumericKeyPressed('1'); return true }
+                KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_NUMPAD_2 -> { onNumericKeyPressed('2'); return true }
+                KeyEvent.KEYCODE_3, KeyEvent.KEYCODE_NUMPAD_3 -> { onNumericKeyPressed('3'); return true }
+                KeyEvent.KEYCODE_4, KeyEvent.KEYCODE_NUMPAD_4 -> { onNumericKeyPressed('4'); return true }
+                KeyEvent.KEYCODE_5, KeyEvent.KEYCODE_NUMPAD_5 -> { onNumericKeyPressed('5'); return true }
+                KeyEvent.KEYCODE_6, KeyEvent.KEYCODE_NUMPAD_6 -> { onNumericKeyPressed('6'); return true }
+                KeyEvent.KEYCODE_7, KeyEvent.KEYCODE_NUMPAD_7 -> { onNumericKeyPressed('7'); return true }
+                KeyEvent.KEYCODE_8, KeyEvent.KEYCODE_NUMPAD_8 -> { onNumericKeyPressed('8'); return true }
+                KeyEvent.KEYCODE_9, KeyEvent.KEYCODE_NUMPAD_9 -> { onNumericKeyPressed('9'); return true }
+                KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_INFO -> {
+                    if (!isCurrentVod() && channelList.size > 1) {
+                        showMiniChannelGuide()
+                        return true
+                    }
+                }
                 KeyEvent.KEYCODE_DPAD_LEFT -> {
-                    val isVod = currentChannel?.id?.startsWith("vod_") == true || currentStreamUrl?.contains("/movie/") == true || currentStreamUrl?.contains("/series/") == true
+                    val isVod = isCurrentVod()
                     if (isVod) {
                         player?.let { p ->
                             val target = (p.currentPosition - 15000L).coerceAtLeast(0)
@@ -922,11 +958,13 @@ class PlayerActivity : AppCompatActivity() {
                             return true
                         }
                     } else if (overlayView.visibility != View.VISIBLE) {
-                        currentChannel?.let {
-                            if (it.hasPlayback) {
-                                rewind(60)
-                                return true
-                            }
+                        val ch = currentChannel
+                        if (ch != null && ch.hasPlayback && isPlaybackMode) {
+                            rewind(60)
+                            return true
+                        } else if (channelList.size > 1) {
+                            showMiniChannelGuide()
+                            return true
                         }
                     }
                 }
@@ -980,11 +1018,172 @@ class PlayerActivity : AppCompatActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    // --- Zapping Numérico (0-9), Mini-Guia em Tela Cheia, Próximo Episódio & OSD Real ---
+    private val numericBuffer = StringBuilder()
+    private val numericHandler = Handler(Looper.getMainLooper())
+    private var numericCommitRunnable: Runnable? = null
+    private var nextEpisodePromptShown = false
+    private var miniGuideDialog: AlertDialog? = null
+
+    private fun isCurrentVod(): Boolean {
+        val ch = currentChannel
+        val url = currentStreamUrl ?: ch?.streamUrl ?: ""
+        return ch?.id?.startsWith("vod_") == true ||
+            url.contains("/movie/") ||
+            url.contains("/series/") ||
+            url.endsWith(".mp4", ignoreCase = true) ||
+            url.endsWith(".mkv", ignoreCase = true)
+    }
+
+    private fun isSeriesEpisode(): Boolean {
+        val ch = currentChannel ?: return false
+        return ch.id.startsWith("vod_ep_") ||
+            (currentStreamUrl ?: ch.streamUrl).contains("/series/") ||
+            ch.category.contains("Série", ignoreCase = true)
+    }
+
+    private fun updateRealTechOsd(width: Int, height: Int) {
+        if (width <= 0 || height <= 0 || isFinishing || isDestroyed) return
+        val resTag = when {
+            height >= 2000 -> "4K UHD"
+            height >= 1000 -> "1080p FHD"
+            height >= 700 -> "720p HD"
+            else -> "${height}p SD"
+        }
+        val fps = player?.videoFormat?.frameRate?.takeIf { it > 1f }?.let { " • ${it.toInt()}fps" } ?: ""
+        val prefix = when {
+            isPlaybackMode -> "⟲ REPLAY"
+            isCurrentVod() -> "▶ VOD"
+            else -> "● AO VIVO"
+        }
+        txtBadgeMode.text = "$prefix • $resTag$fps"
+    }
+
+    private fun onNumericKeyPressed(digit: Char) {
+        if (channelList.isEmpty() || isCurrentVod()) return
+        if (numericBuffer.length >= 4) numericBuffer.clear()
+        numericBuffer.append(digit)
+        val typed = numericBuffer.toString()
+        Toast.makeText(this, "🔢 Canal: $typed", Toast.LENGTH_SHORT).show()
+
+        numericCommitRunnable?.let { numericHandler.removeCallbacks(it) }
+        val commit = Runnable {
+            val code = numericBuffer.toString().trimStart('0').ifEmpty { "0" }
+            numericBuffer.clear()
+            val byNumberIdx = channelList.indexOfFirst {
+                it.number.trimStart('0').ifEmpty { "0" } == code
+            }
+            val targetIdx = if (byNumberIdx >= 0) {
+                byNumberIdx
+            } else {
+                (code.toIntOrNull()?.minus(1) ?: -1).takeIf { it in channelList.indices } ?: -1
+            }
+            if (targetIdx >= 0) {
+                zapToIndex(targetIdx)
+            } else {
+                Toast.makeText(this, "Canal $code não encontrado nesta categoria", Toast.LENGTH_SHORT).show()
+            }
+        }
+        numericCommitRunnable = commit
+        numericHandler.postDelayed(commit, 1300L)
+    }
+
+    private fun showMiniChannelGuide() {
+        if (isFinishing || isDestroyed || channelList.isEmpty()) return
+        miniGuideDialog?.dismiss()
+
+        val container = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setBackgroundColor(android.graphics.Color.parseColor("#E6081022"))
+            setPadding(28, 28, 28, 24)
+        }
+
+        val header = TextView(this).apply {
+            text = "📺 Mini-Guia • ${currentChannel?.category ?: "Canais"} (${channelList.size})"
+            setTextColor(android.graphics.Color.parseColor("#00E5FF"))
+            textSize = 17f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(8, 0, 8, 16)
+        }
+
+        val listView = android.widget.ListView(this).apply {
+            divider = android.graphics.drawable.ColorDrawable(android.graphics.Color.parseColor("#223458"))
+            dividerHeight = 1
+        }
+
+        val items = channelList.mapIndexed { idx, ch ->
+            val marker = if (idx == currentChannelIndex) "▶ " else "   "
+            "$marker${ch.number} • ${ch.title}"
+        }
+
+        val adapter = object : android.widget.ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, items) {
+            override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
+                val tv = super.getView(position, convertView, parent) as TextView
+                val isCur = position == currentChannelIndex
+                tv.setTextColor(if (isCur) android.graphics.Color.parseColor("#00E5FF") else android.graphics.Color.WHITE)
+                tv.setTypeface(null, if (isCur) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+                tv.textSize = 15f
+                tv.setPadding(16, 14, 16, 14)
+                return tv
+            }
+        }
+        listView.adapter = adapter
+        listView.setSelection(currentChannelIndex.coerceAtLeast(0))
+
+        container.addView(header)
+        container.addView(listView)
+
+        val dlg = AlertDialog.Builder(this)
+            .setView(container)
+            .create()
+
+        listView.setOnItemClickListener { _, _, position, _ ->
+            dlg.dismiss()
+            if (position != currentChannelIndex) {
+                zapToIndex(position)
+            }
+        }
+
+        dlg.show()
+        dlg.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+            setGravity(android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL)
+            setLayout(
+                (resources.displayMetrics.widthPixels * 0.42).toInt(),
+                (resources.displayMetrics.heightPixels * 0.88).toInt()
+            )
+        }
+        miniGuideDialog = dlg
+        listView.requestFocus()
+    }
+
+    private fun checkNextEpisodePrompt(posMs: Long, durMs: Long) {
+        if (nextEpisodePromptShown || !isSeriesEpisode() || durMs <= 60_000L) return
+        val remaining = durMs - posMs
+        if (remaining in 1_000L..20_000L && currentChannelIndex + 1 < channelList.size) {
+            nextEpisodePromptShown = true
+            val nextEp = channelList[currentChannelIndex + 1]
+            AlertDialog.Builder(this)
+                .setTitle("⏭ Próximo Episódio")
+                .setMessage("Deseja iniciar agora:\n${nextEp.title}?")
+                .setPositiveButton("▶ Assistir Agora") { _, _ ->
+                    zapToIndex(currentChannelIndex + 1)
+                }
+                .setNegativeButton("Continuar", null)
+                .show()
+        }
+    }
+
     // --- Rastreamento do Progresso de Visualização (Continue Assistindo) ---
     private val progressHandler = Handler(Looper.getMainLooper())
     private val progressRunnable = object : Runnable {
         override fun run() {
             saveCurrentWatchProgress()
+            player?.let { p ->
+                if (p.duration > 0 && p.currentPosition > 0) {
+                    checkNextEpisodePrompt(p.currentPosition, p.duration)
+                }
+            }
             progressHandler.postDelayed(this, 5000L)
         }
     }
@@ -1041,6 +1240,8 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         cancelStallWatchdog()
+        numericCommitRunnable?.let { numericHandler.removeCallbacks(it) }
+        miniGuideDialog?.dismiss()
         super.onDestroy()
         progressHandler.removeCallbacks(progressRunnable)
         hideHandler.removeCallbacks(hideRunnable)

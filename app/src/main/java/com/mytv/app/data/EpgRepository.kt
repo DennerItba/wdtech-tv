@@ -225,26 +225,33 @@ object EpgRepository {
             return@withContext triple
         }
 
-        // Resolve o ID do stream ativo com prioridade máxima para o servidor cdn9.my
-        val streamId = PlaybackRepository.PLAYBACK_STREAM_MAP[channel.id]
+        // Resolve o ID real do stream ativo com prioridade para o ID atual do canal
+        val directSid = channel.id.removePrefix("ch_jogos_").removePrefix("ch_").takeIf { it.all { c -> c.isDigit() } && it.isNotEmpty() }
+        val streamId = directSid
             ?: extractStreamIdFromUrl(channel.streamUrl)
             ?: channel.playbackStreamId
+            ?: PlaybackRepository.PLAYBACK_STREAM_MAP[channel.id]
             ?: CORRUPTX_EPG_MAP[channel.id]
 
         if (streamId == null) return@withContext null
 
-        val serverUrl = "http://cdn9.my:80/player_api.php?username=726hjvc&password=693bjjz&action=get_short_epg&stream_id=$streamId&limit=6"
+        val base = XtreamAccountManager.getServerBase()
+        val user = XtreamAccountManager.getUsername()
+        val pass = XtreamAccountManager.getPassword()
+        val serverUrl = "$base/player_api.php?username=$user&password=$pass&action=get_short_epg&stream_id=$streamId&limit=6"
 
         try {
-            val url = URL(serverUrl)
-            val conn = (url.openConnection() as HttpURLConnection).apply {
-                connectTimeout = 3500
-                readTimeout = 3500
-                setRequestProperty("User-Agent", "VLC/3.0.18 LibVLC/3.0.18")
+            val client = com.mytv.app.network.TurboNetworkFactory.getOkHttpClient(com.mytv.app.App.instance)
+            val request = okhttp3.Request.Builder()
+                .url(serverUrl)
+                .header("User-Agent", "IPTVSmartersPro/3.1.5 VLC/3.0.18")
+                .build()
+
+            val jsonStr = client.newCall(request).execute().use { resp ->
+                if (resp.isSuccessful) resp.body?.string() else null
             }
 
-            if (conn.responseCode == HttpURLConnection.HTTP_OK) {
-                val jsonStr = conn.inputStream.bufferedReader().use { it.readText() }
+            if (!jsonStr.isNullOrEmpty()) {
                 val root = JSONObject(jsonStr)
                 val listings = root.optJSONArray("epg_listings")
 
