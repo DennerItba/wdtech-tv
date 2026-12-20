@@ -66,6 +66,14 @@ object VodRepository {
         seriesDetailsCache.clear()
     }
 
+    fun getCachedMovies(categoryId: String): List<VodItem>? {
+        return categoryMoviesCache[categoryId.removePrefix("vod_cat_")]
+    }
+
+    fun getCachedSeries(categoryId: String): List<VodItem>? {
+        return categorySeriesCache[categoryId.removePrefix("vod_series_cat_")]
+    }
+
     private fun formatMovieCategoryName(rawName: String): String {
         val clean = rawName.trim()
         val n = clean.lowercase()

@@ -60,6 +60,7 @@ import com.mytv.app.utils.AppSettings
 import com.mytv.app.utils.AppUpdateManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.ArrayList
@@ -151,6 +152,7 @@ class MainActivity : AppCompatActivity() {
     private var txtVodEmpty: TextView? = null
     private var vodCategoriesJob: Job? = null
     private var vodItemsJob: Job? = null
+    private var pendingFocusVodGrid: Boolean = false
 
     // --- 4. TELA DE AJUSTES ---
     private lateinit var layoutSettingsMode: View
@@ -280,7 +282,7 @@ class MainActivity : AppCompatActivity() {
         txtVodCategoryTitle = findViewById(R.id.txt_vod_category_title)
         txtVodItemsCount = findViewById(R.id.txt_vod_items_count)
         rvVodGrid = findViewById(R.id.rv_vod_grid)
-        rvVodGrid.layoutManager = GridLayoutManager(this, 6)
+        rvVodGrid.layoutManager = GridLayoutManager(this, 5)
         imgVodPreviewPoster = findViewById(R.id.img_vod_preview_poster)
         txtVodPreviewTitle = findViewById(R.id.txt_vod_preview_title)
         txtVodPreviewMeta = findViewById(R.id.txt_vod_preview_meta)
@@ -344,14 +346,17 @@ class MainActivity : AppCompatActivity() {
         sidebarAdapter = CategorySidebarAdapter(
             categories = emptyList(),
             onCategoryFocused = { cat ->
-                onVodCategorySelected(cat)
+                onVodCategorySelected(cat, autoFocusGrid = false)
             },
             onCategoryClicked = { cat ->
-                onVodCategorySelected(cat)
-                focusFirstVodGrid()
+                onVodCategorySelected(cat, autoFocusGrid = true)
             },
             onNavigateRightToContent = {
-                focusFirstVodGrid()
+                if (ottVodPosterAdapter.itemCount > 0) {
+                    focusFirstVodGrid()
+                } else {
+                    pendingFocusVodGrid = true
+                }
             },
             onNavigateUpToTabs = {
                 btnVodSearch.requestFocus()
@@ -377,7 +382,11 @@ class MainActivity : AppCompatActivity() {
             },
             onNavigateUpToTabs = {
                 btnVodSearch.requestFocus()
-            }
+            },
+            onNavigateLeftToCategories = {
+                focusVodCategory(currentSelectedVodCategory)
+            },
+            spanCount = 5
         )
         rvVodGrid.adapter = ottVodPosterAdapter
 
@@ -421,7 +430,7 @@ class MainActivity : AppCompatActivity() {
             layoutVodCatalogMode.visibility = View.GONE
             layoutSettingsMode.visibility = View.GONE
 
-            txtHomeVersion.text = "Versão 3.6.0"
+            txtHomeVersion.text = "Versão 3.6.1"
             txtDeviceKey.text = "Chave do dispositivo: " + getDeviceKey(this)
 
             Handler(Looper.getMainLooper()).postDelayed({
@@ -1005,6 +1014,8 @@ class MainActivity : AppCompatActivity() {
         pausePreviewPlayer()
         vodCategoriesJob?.cancel()
         vodItemsJob?.cancel()
+        pendingFocusVodGrid = false
+        currentSelectedVodCategory = null
 
         layoutHomeHub.visibility = View.GONE
         layoutMainContent.visibility = View.VISIBLE
@@ -1109,14 +1120,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun onVodCategorySelected(category: ChannelCategory) {
+    private fun onVodCategorySelected(category: ChannelCategory, autoFocusGrid: Boolean = false) {
         val rawId = category.id.removePrefix("vod_cat_").removePrefix("vod_series_cat_")
         val isAdult = category.isLocked || isCategoryAdult(category)
 
         if (isAdult && !isAdultUnlocked) {
             showAdultPinDialog(
                 onSuccess = {
-                    onVodCategorySelected(category)
+                    onVodCategorySelected(category, autoFocusGrid = autoFocusGrid)
                 },
                 onCancel = {
                     currentSelectedVodCategory?.let { prev ->
@@ -1129,7 +1140,22 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+        val sameCategory = (currentSelectedVodCategory?.id == category.id)
+
+        // Se a categoria já está selecionada e carregada, NUNCA limpa a grade: apenas foca o catálogo se solicitado!
+        if (sameCategory && !category.id.startsWith("vod_special_")) {
+            if (currentVodItems.isNotEmpty()) {
+                if (autoFocusGrid) focusFirstVodGrid()
+                return
+            }
+            if (vodItemsJob?.isActive == true) {
+                if (autoFocusGrid) pendingFocusVodGrid = true
+                return
+            }
+        }
+
         currentSelectedVodCategory = category
+        pendingFocusVodGrid = autoFocusGrid
         txtVodCategoryTitle.text = category.name
         txtHeaderBreadcrumb.text = "WDTECH TV • ${if (currentMode == ScreenMode.VOD_SERIES) "SÉRIES" else "FILMES"} • ${category.name.uppercase()}"
 
@@ -1161,6 +1187,8 @@ class MainActivity : AppCompatActivity() {
             txtVodEmpty?.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
             txtVodEmpty?.text = "Nenhum título em andamento ainda."
             updateVodHeroPreview(items.firstOrNull())
+            if (autoFocusGrid && items.isNotEmpty()) focusFirstVodGrid()
+            pendingFocusVodGrid = false
             return
         }
 
@@ -1174,10 +1202,30 @@ class MainActivity : AppCompatActivity() {
             txtVodEmpty?.visibility = if (favs.isEmpty()) View.VISIBLE else View.GONE
             txtVodEmpty?.text = "Nenhum favorito salvo ainda.\nAbra um filme ou série e clique em '♡ Favoritar'."
             updateVodHeroPreview(favs.firstOrNull())
+            if (autoFocusGrid && favs.isNotEmpty()) focusFirstVodGrid()
+            pendingFocusVodGrid = false
             return
         }
 
-        // Busca 100% real no servidor Xtream (sem fallbacks falsos repetidos!)
+        // Exibição instantânea (0ms) se a categoria já estiver em cache na memória
+        val cachedItems = if (isSeries) VodRepository.getCachedSeries(rawId) else VodRepository.getCachedMovies(rawId)
+        if (!cachedItems.isNullOrEmpty()) {
+            vodItemsJob?.cancel()
+            pbVodLoading?.visibility = View.GONE
+            txtVodEmpty?.visibility = View.GONE
+            val sorted = applyVodSort(cachedItems)
+            currentVodItems = sorted
+            ottVodPosterAdapter.updateItems(sorted)
+            rvVodGrid.scrollToPosition(0)
+            txtVodItemsCount.text = "(${sorted.size} títulos)"
+            currentSelectedVodItem = sorted.first()
+            updateVodHeroPreview(sorted.first())
+            if (autoFocusGrid) focusFirstVodGrid()
+            pendingFocusVodGrid = false
+            return
+        }
+
+        // Busca 100% real no servidor Xtream (com debounce suave ao rolar categorias)
         vodItemsJob?.cancel()
         currentVodItems = emptyList()
         ottVodPosterAdapter.updateItems(emptyList())
@@ -1186,6 +1234,9 @@ class MainActivity : AppCompatActivity() {
         pbVodLoading?.visibility = View.VISIBLE
 
         vodItemsJob = lifecycleScope.launch {
+            if (!autoFocusGrid) {
+                delay(160)
+            }
             val remoteItems = if (isSeries) {
                 VodRepository.getSeriesByCategory(rawId, category.name)
             } else {
@@ -1204,7 +1255,12 @@ class MainActivity : AppCompatActivity() {
                 txtVodEmpty?.visibility = View.GONE
                 currentSelectedVodItem = sorted.first()
                 updateVodHeroPreview(sorted.first())
+                if (pendingFocusVodGrid) {
+                    pendingFocusVodGrid = false
+                    focusFirstVodGrid()
+                }
             } else {
+                pendingFocusVodGrid = false
                 txtVodItemsCount.text = "(0)"
                 txtVodEmpty?.text = "Nenhum título disponível nesta categoria no momento."
                 txtVodEmpty?.visibility = View.VISIBLE
@@ -1314,7 +1370,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        val savedProgress = com.mytv.app.data.WatchProgressRepository.getProgress(this, "vod_${movie.id}")
+        val savedProgress = com.mytv.app.data.WatchProgressRepository.getProgress(this, "vod_movie_${movie.id}")
         if (savedProgress != null && savedProgress.positionMs > 15_000L && savedProgress.progressPercent in 1..94) {
             btnPlay?.text = "▶ CONTINUAR (${savedProgress.progressPercent}%)"
         } else {
@@ -1587,7 +1643,7 @@ class MainActivity : AppCompatActivity() {
                 title = "Atualizações do App",
                 subtitle = "Verificar novas versões e novidades",
                 iconRes = R.drawable.ic_check_update,
-                badgeText = "v3.6.0",
+                badgeText = "v3.6.1",
                 description = "Verifica se há novas atualizações disponíveis no GitHub oficial da WDTECH TV. Atualizações automáticas trazem novos canais, correções de travamento e melhorias no player.",
                 actionButtonText = "Verificar Atualizações Agora (OK)"
             ),
@@ -2016,7 +2072,16 @@ class MainActivity : AppCompatActivity() {
         rvVodGrid.scrollToPosition(0)
         rvVodGrid.post {
             val vh = rvVodGrid.findViewHolderForAdapterPosition(0)
-            vh?.itemView?.requestFocus() ?: rvVodGrid.requestFocus()
+            if (vh != null) {
+                vh.itemView.requestFocus()
+            } else {
+                rvVodGrid.postDelayed({
+                    if (!isFinishing && !isDestroyed && ottVodPosterAdapter.itemCount > 0) {
+                        val retryVh = rvVodGrid.findViewHolderForAdapterPosition(0)
+                        retryVh?.itemView?.requestFocus() ?: rvVodGrid.requestFocus()
+                    }
+                }, 90)
+            }
         }
     }
 

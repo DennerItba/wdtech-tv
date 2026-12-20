@@ -14,7 +14,9 @@ class OttPosterAdapter(
     private var items: List<VodItem>,
     private val onItemFocus: (VodItem) -> Unit,
     private val onItemClick: (VodItem) -> Unit,
-    private val onNavigateUpToTabs: (() -> Unit)? = null
+    private val onNavigateUpToTabs: (() -> Unit)? = null,
+    private val onNavigateLeftToCategories: (() -> Unit)? = null,
+    private val spanCount: Int = 5
 ) : RecyclerView.Adapter<OttPosterAdapter.PosterViewHolder>() {
 
     class PosterViewHolder(view: View) : RecyclerView.ViewHolder(view) {
@@ -78,9 +80,16 @@ class OttPosterAdapter(
 
         holder.itemView.setOnKeyListener { _, keyCode, event ->
             if (event.action == android.view.KeyEvent.ACTION_DOWN) {
-                if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP && position < 6) {
-                    onNavigateUpToTabs?.invoke()
-                    return@setOnKeyListener true
+                val pos = holder.bindingAdapterPosition
+                if (pos != RecyclerView.NO_POSITION) {
+                    if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP && pos < spanCount) {
+                        onNavigateUpToTabs?.invoke()
+                        return@setOnKeyListener true
+                    }
+                    if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT && pos % spanCount == 0) {
+                        onNavigateLeftToCategories?.invoke()
+                        return@setOnKeyListener true
+                    }
                 }
             }
             false
