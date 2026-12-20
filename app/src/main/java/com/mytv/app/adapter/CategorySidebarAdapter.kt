@@ -20,6 +20,7 @@ class CategorySidebarAdapter(
 ) : RecyclerView.Adapter<CategorySidebarAdapter.CategoryViewHolder>() {
 
     private var selectedIndex = 0
+    private var lastSelectedHolder: CategoryViewHolder? = null
 
     class CategoryViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val viewIndicator: View = view.findViewById(R.id.view_indicator)
@@ -32,6 +33,17 @@ class CategorySidebarAdapter(
         val view = LayoutInflater.from(parent.context)
             .inflate(R.layout.item_sidebar_category, parent, false)
         return CategoryViewHolder(view)
+    }
+
+    private fun clearPreviousSelection(except: CategoryViewHolder?) {
+        val prev = lastSelectedHolder
+        if (prev != null && prev !== except) {
+            prev.itemView.isSelected = false
+            prev.itemView.scaleX = 1f
+            prev.itemView.scaleY = 1f
+            prev.viewIndicator.visibility = View.INVISIBLE
+            prev.txtName.setTextColor(Color.parseColor("#CBD5E1"))
+        }
     }
 
     override fun onBindViewHolder(holder: CategoryViewHolder, position: Int) {
@@ -48,41 +60,48 @@ class CategorySidebarAdapter(
         } else {
             holder.txtCount.visibility = View.VISIBLE
             holder.txtCount.text = cat.channels.size.toString()
-            holder.txtCount.setTextColor(Color.parseColor("#00E5FF"))
+            holder.txtCount.setTextColor(Color.parseColor("#7DD3FC"))
             holder.imgIcon.clearColorFilter()
         }
 
         val isCurrentSelected = (position == selectedIndex)
         holder.itemView.isSelected = isCurrentSelected
-        holder.viewIndicator.visibility = if (isCurrentSelected) View.VISIBLE else View.INVISIBLE
+        holder.itemView.scaleX = 1f
+        holder.itemView.scaleY = 1f
+        if (isCurrentSelected) {
+            lastSelectedHolder = holder
+        }
 
         if (holder.itemView.isFocused) {
-            holder.txtName.setTextColor(Color.parseColor("#00E5FF"))
+            holder.txtName.setTextColor(Color.WHITE)
             holder.viewIndicator.visibility = View.VISIBLE
         } else if (isCurrentSelected) {
             holder.txtName.setTextColor(Color.parseColor("#00E5FF"))
             holder.viewIndicator.visibility = View.VISIBLE
         } else {
-            holder.txtName.setTextColor(Color.parseColor("#E6EDF8"))
+            holder.txtName.setTextColor(Color.parseColor("#CBD5E1"))
             holder.viewIndicator.visibility = View.INVISIBLE
         }
 
-        // Foco visual 100% seguro: SEM chamar notifyItemChanged durante o scroll/layout pass!
-        // Evita qualquer IllegalStateException ou travamento ao navegar rápido pelo menu
-        holder.itemView.setOnFocusChangeListener { _, hasFocus ->
+        // Foco limpo sem rastro azul: limpa imediatamente o item anterior ao mover na grade
+        holder.itemView.setOnFocusChangeListener { view, hasFocus ->
             val pos = holder.bindingAdapterPosition
             if (pos != RecyclerView.NO_POSITION && pos < categories.size) {
                 if (hasFocus) {
+                    clearPreviousSelection(holder)
                     selectedIndex = pos
-                    holder.itemView.isSelected = true
+                    lastSelectedHolder = holder
+                    view.isSelected = true
                     holder.viewIndicator.visibility = View.VISIBLE
-                    holder.txtName.setTextColor(Color.parseColor("#00E5FF"))
+                    holder.txtName.setTextColor(Color.WHITE)
+                    view.animate().scaleX(1.025f).scaleY(1.025f).setDuration(110).start()
                     onCategoryFocused(categories[pos])
                 } else {
-                    val isSel = (pos == selectedIndex)
-                    holder.itemView.isSelected = isSel
-                    holder.viewIndicator.visibility = if (isSel) View.VISIBLE else View.INVISIBLE
-                    holder.txtName.setTextColor(if (isSel) Color.parseColor("#00E5FF") else Color.parseColor("#E6EDF8"))
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(110).start()
+                    val stillActive = (holder === lastSelectedHolder && pos == selectedIndex)
+                    view.isSelected = stillActive
+                    holder.viewIndicator.visibility = if (stillActive) View.VISIBLE else View.INVISIBLE
+                    holder.txtName.setTextColor(if (stillActive) Color.parseColor("#00E5FF") else Color.parseColor("#CBD5E1"))
                 }
             }
         }
@@ -90,7 +109,11 @@ class CategorySidebarAdapter(
         holder.itemView.setOnClickListener {
             val pos = holder.bindingAdapterPosition
             if (pos != RecyclerView.NO_POSITION && pos < categories.size) {
+                clearPreviousSelection(holder)
                 selectedIndex = pos
+                lastSelectedHolder = holder
+                holder.itemView.isSelected = true
+                holder.viewIndicator.visibility = View.VISIBLE
                 onCategoryClicked(categories[pos])
             }
         }

@@ -22,6 +22,7 @@ class ChannelListAdapter(
 ) : RecyclerView.Adapter<ChannelListAdapter.ChannelViewHolder>() {
 
     private var selectedIndex = 0
+    private var lastSelectedHolder: ChannelViewHolder? = null
 
     class ChannelViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val imgLogo: ImageView = view.findViewById(R.id.img_row_logo)
@@ -31,6 +32,7 @@ class ChannelListAdapter(
         val txtBadge: TextView = view.findViewById(R.id.txt_row_badge)
         val txtPlayback: TextView = view.findViewById(R.id.txt_row_playback)
         val pbProgress: android.widget.ProgressBar = view.findViewById(R.id.pb_row_progress)
+        val imgFavorite: ImageView? = view.findViewById(R.id.btn_row_favorite)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ChannelViewHolder {
@@ -39,17 +41,30 @@ class ChannelListAdapter(
         return ChannelViewHolder(view)
     }
 
+    private fun clearPreviousSelection(except: ChannelViewHolder?) {
+        val prev = lastSelectedHolder
+        if (prev != null && prev !== except) {
+            prev.itemView.isSelected = false
+            prev.itemView.scaleX = 1f
+            prev.itemView.scaleY = 1f
+            prev.itemView.elevation = 0f
+            prev.txtTitle.setTextColor(Color.parseColor("#E6EDF8"))
+            prev.txtNumber.setTextColor(Color.parseColor("#64748B"))
+        }
+    }
+
     override fun onBindViewHolder(holder: ChannelViewHolder, position: Int) {
         val channel = channels[position]
 
-        // Numeração padronizada em 3 dígitos (ex: 001, 002, 015)
         val num = channel.number.toIntOrNull() ?: (position + 1)
         holder.txtNumber.text = String.format("%03d", num)
         holder.txtTitle.text = channel.title
         holder.txtBadge.text = channel.quality
         holder.txtPlayback.visibility = if (channel.hasPlayback) View.VISIBLE else View.GONE
 
-        // Barra de progresso para Continue Assistindo
+        val isFav = com.mytv.app.data.UserLibraryRepository.isFavoriteChannel(holder.itemView.context, channel.id)
+        holder.imgFavorite?.visibility = if (isFav) View.VISIBLE else View.GONE
+
         if (channel.progressPercent > 0) {
             holder.pbProgress.visibility = View.VISIBLE
             holder.pbProgress.progress = channel.progressPercent
@@ -65,7 +80,7 @@ class ChannelListAdapter(
             channel.thirdProgram = third
             epg = cur
         }
-        holder.txtEpg.text = "▶ ${epg.title} (${epg.startTime})"
+        holder.txtEpg.text = "▶ ${epg.title} • ${epg.startTime}"
 
         if (!channel.logoUrl.isNullOrEmpty()) {
             holder.imgLogo.load(channel.logoUrl) {
@@ -80,45 +95,51 @@ class ChannelListAdapter(
 
         val isCurrentSelected = (position == selectedIndex)
         holder.itemView.isSelected = isCurrentSelected
+        if (isCurrentSelected) {
+            lastSelectedHolder = holder
+        }
 
         if (holder.itemView.isFocused) {
-            holder.txtTitle.setTextColor(Color.parseColor("#00E5FF"))
-            holder.txtNumber.setTextColor(Color.WHITE)
-            holder.itemView.scaleX = 1.05f
-            holder.itemView.scaleY = 1.05f
+            holder.txtTitle.setTextColor(Color.WHITE)
+            holder.txtNumber.setTextColor(Color.parseColor("#00E5FF"))
+            holder.itemView.scaleX = 1.03f
+            holder.itemView.scaleY = 1.03f
             holder.itemView.elevation = 8f
         } else {
             holder.itemView.scaleX = 1.0f
             holder.itemView.scaleY = 1.0f
             holder.itemView.elevation = 0f
             if (isCurrentSelected) {
-                holder.txtTitle.setTextColor(Color.WHITE)
+                holder.txtTitle.setTextColor(Color.parseColor("#00E5FF"))
                 holder.txtNumber.setTextColor(Color.parseColor("#00E5FF"))
             } else {
                 holder.txtTitle.setTextColor(Color.parseColor("#E6EDF8"))
-                holder.txtNumber.setTextColor(Color.parseColor("#00E5FF"))
+                holder.txtNumber.setTextColor(Color.parseColor("#64748B"))
             }
         }
 
-        // Foco e seleção ultra nítida e segura com o controle remoto (Escala suave 1.05x)
+        // Foco limpo sem rastro azul: limpa imediatamente o canal anterior ao navegar
         holder.itemView.setOnFocusChangeListener { view, hasFocus ->
             val pos = holder.bindingAdapterPosition
             if (hasFocus) {
-                holder.txtTitle.setTextColor(Color.parseColor("#00E5FF"))
-                holder.txtNumber.setTextColor(Color.WHITE)
-                holder.itemView.isSelected = true
-                view.animate().scaleX(1.05f).scaleY(1.05f).setDuration(120).start()
+                clearPreviousSelection(holder)
+                lastSelectedHolder = holder
+                holder.txtTitle.setTextColor(Color.WHITE)
+                holder.txtNumber.setTextColor(Color.parseColor("#00E5FF"))
+                view.isSelected = true
+                view.animate().scaleX(1.03f).scaleY(1.03f).setDuration(110).start()
                 view.elevation = 8f
                 if (pos != RecyclerView.NO_POSITION && pos < channels.size) {
                     selectedIndex = pos
                     onChannelSelected(channels[pos])
                 }
             } else {
-                view.animate().scaleX(1.0f).scaleY(1.0f).setDuration(120).start()
+                view.animate().scaleX(1.0f).scaleY(1.0f).setDuration(110).start()
                 view.elevation = 0f
-                holder.itemView.isSelected = false
-                holder.txtTitle.setTextColor(Color.parseColor("#E6EDF8"))
-                holder.txtNumber.setTextColor(Color.parseColor("#00E5FF"))
+                val stillActive = (holder === lastSelectedHolder && pos == selectedIndex)
+                view.isSelected = stillActive
+                holder.txtTitle.setTextColor(if (stillActive) Color.parseColor("#00E5FF") else Color.parseColor("#E6EDF8"))
+                holder.txtNumber.setTextColor(if (stillActive) Color.parseColor("#00E5FF") else Color.parseColor("#64748B"))
             }
         }
 

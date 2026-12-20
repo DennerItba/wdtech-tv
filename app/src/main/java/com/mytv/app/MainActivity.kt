@@ -404,7 +404,7 @@ class MainActivity : AppCompatActivity() {
             layoutVodCatalogMode.visibility = View.GONE
             layoutSettingsMode.visibility = View.GONE
 
-            txtHomeVersion.text = "Versão 3.4.0"
+            txtHomeVersion.text = "Versão 3.5.0"
             txtDeviceKey.text = "Chave do dispositivo: " + getDeviceKey(this)
 
             Handler(Looper.getMainLooper()).postDelayed({
@@ -419,7 +419,27 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun attachHubFocusLift(view: View?, scaleTarget: Float = 1.045f) {
+        view?.setOnFocusChangeListener { v, hasFocus ->
+            v.animate()
+                .scaleX(if (hasFocus) scaleTarget else 1.0f)
+                .scaleY(if (hasFocus) scaleTarget else 1.0f)
+                .translationZ(if (hasFocus) 14f else 0f)
+                .setDuration(135)
+                .start()
+        }
+    }
+
     private fun setupHubListeners() {
+        attachHubFocusLift(hubTv, 1.04f)
+        attachHubFocusLift(hubFilmes, 1.05f)
+        attachHubFocusLift(hubSeries, 1.05f)
+        attachHubFocusLift(hubConta, 1.05f)
+        attachHubFocusLift(hubPlaylist, 1.05f)
+        attachHubFocusLift(hubAjustes, 1.035f)
+        attachHubFocusLift(btnHomeReload, 1.035f)
+        attachHubFocusLift(btnActionExit, 1.035f)
+
         hubTv.setOnClickListener {
             openTvMode()
         }
@@ -1324,7 +1344,7 @@ class MainActivity : AppCompatActivity() {
                 title = "Atualizações do App",
                 subtitle = "Verificar novas versões e novidades",
                 iconRes = R.drawable.ic_check_update,
-                badgeText = "v3.4.0",
+                badgeText = "v3.5.0",
                 description = "Verifica se há novas atualizações disponíveis no GitHub oficial da WDTECH TV. Atualizações automáticas trazem novos canais, correções de travamento e melhorias no player.",
                 actionButtonText = "Verificar Atualizações Agora (OK)"
             ),

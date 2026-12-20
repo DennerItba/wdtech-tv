@@ -21,6 +21,7 @@ class SettingListAdapter(
 ) : RecyclerView.Adapter<SettingListAdapter.SettingViewHolder>() {
 
     private var selectedIndex = 0
+    private var lastSelectedHolder: SettingViewHolder? = null
 
     class SettingViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val imgIcon: ImageView = view.findViewById(R.id.img_setting_icon)
@@ -44,19 +45,30 @@ class SettingListAdapter(
 
         val isSelected = (position == selectedIndex)
         holder.itemView.isSelected = isSelected
+        if (isSelected) lastSelectedHolder = holder
 
-        holder.itemView.setOnFocusChangeListener { _, hasFocus ->
+        holder.itemView.setOnFocusChangeListener { view, hasFocus ->
             val pos = holder.bindingAdapterPosition
             if (hasFocus) {
+                lastSelectedHolder?.takeIf { it !== holder }?.let { prev ->
+                    prev.itemView.isSelected = false
+                    prev.itemView.scaleX = 1f
+                    prev.itemView.scaleY = 1f
+                    prev.txtTitle.setTextColor(Color.WHITE)
+                }
+                lastSelectedHolder = holder
                 holder.txtTitle.setTextColor(Color.parseColor("#00E5FF"))
-                holder.itemView.isSelected = true
+                view.isSelected = true
+                view.animate().scaleX(1.02f).scaleY(1.02f).setDuration(100).start()
                 if (pos != RecyclerView.NO_POSITION && pos < items.size) {
                     selectedIndex = pos
                     onSettingFocused(items[pos])
                 }
             } else {
-                holder.itemView.isSelected = false
-                holder.txtTitle.setTextColor(Color.parseColor("#FFFFFF"))
+                view.animate().scaleX(1f).scaleY(1f).setDuration(100).start()
+                val stillActive = (holder === lastSelectedHolder && pos == selectedIndex)
+                view.isSelected = stillActive
+                holder.txtTitle.setTextColor(if (stillActive) Color.parseColor("#00E5FF") else Color.WHITE)
             }
         }
 

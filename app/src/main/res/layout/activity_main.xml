@@ -130,15 +130,31 @@
             android:gravity="center"
             android:orientation="horizontal">
 
-            <!-- COLUNA 1: TILE GRANDE 'TV AO VIVO' (OCUPA 2 LINHAS) -->
+            <!-- COLUNA 1: HERO CARD 'TV AO VIVO' (DESTAQUE PRINCIPAL) -->
             <FrameLayout
                 android:id="@+id/hub_tv"
-                android:layout_width="250dp"
-                android:layout_height="340dp"
-                android:layout_marginEnd="16dp"
+                android:layout_width="272dp"
+                android:layout_height="356dp"
+                android:layout_marginEnd="18dp"
                 android:background="@drawable/bg_wd_tile_big"
                 android:clickable="true"
                 android:focusable="true">
+
+                <!-- Pill AO VIVO no topo esquerdo -->
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="top|start"
+                    android:layout_margin="18dp"
+                    android:background="@drawable/badge_live"
+                    android:paddingStart="10dp"
+                    android:paddingTop="3dp"
+                    android:paddingEnd="10dp"
+                    android:paddingBottom="3dp"
+                    android:text="● AO VIVO"
+                    android:textColor="#FFFFFF"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
 
                 <LinearLayout
                     android:layout_width="wrap_content"
@@ -148,8 +164,8 @@
                     android:orientation="vertical">
 
                     <ImageView
-                        android:layout_width="90dp"
-                        android:layout_height="90dp"
+                        android:layout_width="86dp"
+                        android:layout_height="86dp"
                         android:src="@drawable/ic_wd_tv_big"
                         android:contentDescription="TV ao vivo" />
 
@@ -159,19 +175,28 @@
                         android:layout_marginTop="20dp"
                         android:text="TV ao vivo"
                         android:textColor="#FFFFFF"
-                        android:textSize="22sp"
+                        android:textSize="24sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="2.658 canais • 4K / FHD"
+                        android:textColor="#7DD3FC"
+                        android:textSize="12sp"
                         android:textStyle="bold" />
                 </LinearLayout>
             </FrameLayout>
 
-            <!-- COLUNAS 2 E 3: GRID 2x2 (FILMES, SÉRIES, CONTA, MUDAR LISTA) -->
+            <!-- COLUNAS 2 E 3: GRID 2x2 COM IDENTIDADE VISUAL PRÓPRIA POR MÓDULO -->
             <LinearLayout
                 android:layout_width="wrap_content"
-                android:layout_height="340dp"
-                android:layout_marginEnd="16dp"
+                android:layout_height="356dp"
+                android:layout_marginEnd="18dp"
                 android:orientation="vertical">
 
-                <!-- LINHA DE CIMA: FILMES E SÉRIES -->
+                <!-- LINHA DE CIMA: FILMES (VIOLETA) E SÉRIES (TEAL) -->
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="0dp"
@@ -182,10 +207,10 @@
                     <!-- TILE FILMES -->
                     <FrameLayout
                         android:id="@+id/hub_filmes"
-                        android:layout_width="160dp"
+                        android:layout_width="174dp"
                         android:layout_height="match_parent"
                         android:layout_marginEnd="16dp"
-                        android:background="@drawable/bg_wd_tile_mid"
+                        android:background="@drawable/bg_wd_tile_movies"
                         android:clickable="true"
                         android:focusable="true">
 
@@ -197,8 +222,8 @@
                             android:orientation="vertical">
 
                             <ImageView
-                                android:layout_width="40dp"
-                                android:layout_height="40dp"
+                                android:layout_width="42dp"
+                                android:layout_height="42dp"
                                 android:src="@drawable/ic_wd_film"
                                 android:contentDescription="Filmes" />
 
@@ -208,15 +233,114 @@
                                 android:layout_marginTop="12dp"
                                 android:text="Filmes"
                                 android:textColor="#FFFFFF"
-                                android:textSize="16sp"
+                                android:textSize="17sp"
                                 android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="3dp"
+                                android:text="Cinema &amp; 4K"
+                                android:textColor="#D8B4FE"
+                                android:textSize="11sp" />
                         </LinearLayout>
                     </FrameLayout>
 
                     <!-- TILE SÉRIES -->
                     <FrameLayout
                         android:id="@+id/hub_series"
-                        android:layout_width="160dp"
+                        android:layout_width="174dp"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_wd_tile_series"
+                        android:clickable="true"
+                        android:focusable="true">
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="center"
+                            android:gravity="center"
+                            android:orientation="vertical">
+
+                            <ImageView
+                                android:layout_width="42dp"
+                                android:layout_height="42dp"
+                                android:src="@drawable/ic_wd_series"
+                                android:contentDescription="Séries" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp"
+                                android:text="Séries"
+                                android:textColor="#FFFFFF"
+                                android:textSize="17sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="3dp"
+                                android:text="Temporadas"
+                                android:textColor="#5EEAD4"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+                    </FrameLayout>
+                </LinearLayout>
+
+                <!-- LINHA DE BAIXO: CONTA (DOURADO) E SERVIDORES (ÍNDIGO) -->
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:orientation="horizontal">
+
+                    <!-- TILE CONTA -->
+                    <FrameLayout
+                        android:id="@+id/hub_conta"
+                        android:layout_width="174dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginEnd="16dp"
+                        android:background="@drawable/bg_wd_tile_account"
+                        android:clickable="true"
+                        android:focusable="true">
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="center"
+                            android:gravity="center"
+                            android:orientation="vertical">
+
+                            <ImageView
+                                android:layout_width="40dp"
+                                android:layout_height="40dp"
+                                android:src="@drawable/ic_wd_user"
+                                android:contentDescription="Conta" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp"
+                                android:text="Minha Conta"
+                                android:textColor="#FFFFFF"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="3dp"
+                                android:text="Status &amp; Login"
+                                android:textColor="#FCD34D"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+                    </FrameLayout>
+
+                    <!-- TILE SERVIDORES / LISTA -->
+                    <FrameLayout
+                        android:id="@+id/hub_playlist"
+                        android:layout_width="174dp"
                         android:layout_height="match_parent"
                         android:background="@drawable/bg_wd_tile_mid"
                         android:clickable="true"
@@ -232,92 +356,25 @@
                             <ImageView
                                 android:layout_width="40dp"
                                 android:layout_height="40dp"
-                                android:src="@drawable/ic_wd_series"
-                                android:contentDescription="Séries" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="12dp"
-                                android:text="Séries"
-                                android:textColor="#FFFFFF"
-                                android:textSize="16sp"
-                                android:textStyle="bold" />
-                        </LinearLayout>
-                    </FrameLayout>
-                </LinearLayout>
-
-                <!-- LINHA DE BAIXO: CONTA E MUDAR LISTA -->
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
-                    android:orientation="horizontal">
-
-                    <!-- TILE CONTA -->
-                    <FrameLayout
-                        android:id="@+id/hub_conta"
-                        android:layout_width="160dp"
-                        android:layout_height="match_parent"
-                        android:layout_marginEnd="16dp"
-                        android:background="@drawable/bg_wd_tile_mid"
-                        android:clickable="true"
-                        android:focusable="true">
-
-                        <LinearLayout
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_gravity="center"
-                            android:gravity="center"
-                            android:orientation="vertical">
-
-                            <ImageView
-                                android:layout_width="38dp"
-                                android:layout_height="38dp"
-                                android:src="@drawable/ic_wd_user"
-                                android:contentDescription="Conta" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="12dp"
-                                android:text="Conta"
-                                android:textColor="#FFFFFF"
-                                android:textSize="16sp"
-                                android:textStyle="bold" />
-                        </LinearLayout>
-                    </FrameLayout>
-
-                    <!-- TILE MUDAR LISTA -->
-                    <FrameLayout
-                        android:id="@+id/hub_playlist"
-                        android:layout_width="160dp"
-                        android:layout_height="match_parent"
-                        android:background="@drawable/bg_wd_tile_mid"
-                        android:clickable="true"
-                        android:focusable="true">
-
-                        <LinearLayout
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_gravity="center"
-                            android:gravity="center"
-                            android:orientation="vertical">
-
-                            <ImageView
-                                android:layout_width="38dp"
-                                android:layout_height="38dp"
                                 android:src="@drawable/ic_wd_swap"
-                                android:contentDescription="Mudar lista" />
+                                android:contentDescription="Servidores" />
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="12dp"
-                                android:text="Mudar lista"
+                                android:text="Servidores"
                                 android:textColor="#FFFFFF"
                                 android:textSize="16sp"
                                 android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="3dp"
+                                android:text="Auto-Sync Ativo"
+                                android:textColor="#A5B4FC"
+                                android:textSize="11sp" />
                         </LinearLayout>
                     </FrameLayout>
                 </LinearLayout>
@@ -325,8 +382,8 @@
 
             <!-- COLUNA 4: AÇÕES LATERAIS (CONFIGURAR, RECARREGAR, SAIR) -->
             <LinearLayout
-                android:layout_width="220dp"
-                android:layout_height="340dp"
+                android:layout_width="224dp"
+                android:layout_height="356dp"
                 android:orientation="vertical">
 
                 <!-- 1. CONFIGURAR -->
@@ -334,7 +391,7 @@
                     android:id="@+id/hub_ajustes"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
-                    android:layout_marginBottom="12dp"
+                    android:layout_marginBottom="14dp"
                     android:layout_weight="1"
                     android:background="@drawable/bg_wd_action_btn"
                     android:clickable="true"
@@ -344,7 +401,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_gravity="center_vertical"
-                        android:layout_marginStart="24dp"
+                        android:layout_marginStart="22dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
@@ -354,14 +411,27 @@
                             android:src="@drawable/ic_wd_settings"
                             android:contentDescription="Configurar" />
 
-                        <TextView
+                        <LinearLayout
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="16dp"
-                            android:text="Configurar"
-                            android:textColor="#FFFFFF"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
+                            android:layout_marginStart="14dp"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Configurar"
+                                android:textColor="#FFFFFF"
+                                android:textSize="15sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Buffer, DNS &amp; Tela"
+                                android:textColor="#94A3B8"
+                                android:textSize="10sp" />
+                        </LinearLayout>
                     </LinearLayout>
                 </FrameLayout>
 
@@ -370,7 +440,7 @@
                     android:id="@+id/btn_home_reload"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
-                    android:layout_marginBottom="12dp"
+                    android:layout_marginBottom="14dp"
                     android:layout_weight="1"
                     android:background="@drawable/bg_wd_action_btn"
                     android:clickable="true"
@@ -380,7 +450,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_gravity="center_vertical"
-                        android:layout_marginStart="24dp"
+                        android:layout_marginStart="22dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
@@ -388,26 +458,39 @@
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:src="@drawable/ic_wd_reload"
-                            android:contentDescription="Recarregar" />
+                            android:contentDescription="Atualizar Lista" />
 
-                        <TextView
+                        <LinearLayout
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="16dp"
-                            android:text="Recarregar"
-                            android:textColor="#FFFFFF"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
+                            android:layout_marginStart="14dp"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Sincronizar"
+                                android:textColor="#FFFFFF"
+                                android:textSize="15sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Atualizar canais"
+                                android:textColor="#94A3B8"
+                                android:textSize="10sp" />
+                        </LinearLayout>
                     </LinearLayout>
                 </FrameLayout>
 
-                <!-- 3. SAIR -->
+                <!-- 3. SAIR (VERMELHO CRISTAL DISCRETO) -->
                 <FrameLayout
                     android:id="@+id/btn_action_exit"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_wd_action_btn"
+                    android:background="@drawable/bg_wd_action_exit"
                     android:clickable="true"
                     android:focusable="true">
 
@@ -415,7 +498,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_gravity="center_vertical"
-                        android:layout_marginStart="24dp"
+                        android:layout_marginStart="22dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
@@ -425,14 +508,27 @@
                             android:src="@drawable/ic_wd_exit"
                             android:contentDescription="Sair" />
 
-                        <TextView
+                        <LinearLayout
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="16dp"
-                            android:text="Sair"
-                            android:textColor="#FFFFFF"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
+                            android:layout_marginStart="14dp"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Sair"
+                                android:textColor="#FCA5A5"
+                                android:textSize="15sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Encerrar app"
+                                android:textColor="#9CA3AF"
+                                android:textSize="10sp" />
+                        </LinearLayout>
                     </LinearLayout>
                 </FrameLayout>
             </LinearLayout>
@@ -741,10 +837,11 @@
                             android:layout_height="44dp"
                             android:background="@drawable/bg_wd_pill"
                             android:focusable="true"
-                            android:paddingStart="22dp"
-                            android:paddingEnd="22dp"
-                            android:text="Buscar"
-                            android:textColor="#FFFFFF"
+                            android:paddingStart="20dp"
+                            android:paddingEnd="20dp"
+                            android:text="🔍 Buscar"
+                            android:textAllCaps="false"
+                            android:textColor="#E2E8F0"
                             android:textSize="14sp"
                             android:textStyle="bold" />
 
@@ -755,10 +852,11 @@
                             android:layout_marginStart="12dp"
                             android:background="@drawable/bg_wd_pill"
                             android:focusable="true"
-                            android:paddingStart="22dp"
-                            android:paddingEnd="22dp"
+                            android:paddingStart="20dp"
+                            android:paddingEnd="20dp"
                             android:text="♡ Favoritar"
-                            android:textColor="#FFFFFF"
+                            android:textAllCaps="false"
+                            android:textColor="#E2E8F0"
                             android:textSize="14sp"
                             android:textStyle="bold" />
 
@@ -767,11 +865,12 @@
                             android:layout_width="wrap_content"
                             android:layout_height="44dp"
                             android:layout_marginStart="12dp"
-                            android:background="@drawable/bg_wd_pill"
+                            android:background="@drawable/bg_wd_pill_primary"
                             android:focusable="true"
-                            android:paddingStart="22dp"
-                            android:paddingEnd="22dp"
-                            android:text="Tela cheia"
+                            android:paddingStart="24dp"
+                            android:paddingEnd="24dp"
+                            android:text="▶ Tela cheia"
+                            android:textAllCaps="false"
                             android:textColor="#FFFFFF"
                             android:textSize="14sp"
                             android:textStyle="bold" />

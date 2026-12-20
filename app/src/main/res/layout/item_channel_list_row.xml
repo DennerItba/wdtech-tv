@@ -1,48 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="52dp"
+    android:layout_height="56dp"
+    android:layout_marginStart="8dp"
+    android:layout_marginEnd="8dp"
+    android:layout_marginTop="2dp"
+    android:layout_marginBottom="2dp"
     android:background="@drawable/bg_wd_channel_item"
     android:clickable="true"
     android:focusable="true"
     android:focusableInTouchMode="false"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="12dp"
-    android:paddingEnd="12dp">
+    android:paddingStart="10dp"
+    android:paddingEnd="10dp">
 
-    <!-- Número do Canal (ex: 01, 02, 115) -->
+    <!-- Número do Canal -->
     <TextView
         android:id="@+id/txt_row_number"
         android:layout_width="32dp"
         android:layout_height="wrap_content"
         android:gravity="center"
-        android:text="01"
-        android:textColor="@color/wd_text_muted"
-        android:textSize="12sp"
-        android:textStyle="bold" />
-
-    <!-- Tag Pill 'TV' (Fiel ao Protótipo HTML: .channel b) -->
-    <TextView
-        android:id="@+id/txt_row_tv_tag"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="6dp"
-        android:background="@drawable/bg_wd_channel_tag"
-        android:paddingStart="10dp"
-        android:paddingEnd="10dp"
-        android:paddingTop="4dp"
-        android:paddingBottom="4dp"
-        android:text="TV"
-        android:textColor="#FFFFFF"
+        android:text="001"
+        android:textColor="#64748B"
         android:textSize="11sp"
         android:textStyle="bold" />
 
-    <!-- Logo Quadrada Discreta do Canal -->
+    <!-- Logo Circular/Limpa do Canal -->
     <FrameLayout
-        android:layout_width="26dp"
-        android:layout_height="26dp"
-        android:layout_marginStart="8dp">
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/bg_wd_channel_tag"
+        android:padding="4dp">
 
         <ImageView
             android:id="@+id/img_row_logo"
@@ -53,33 +43,66 @@
             android:contentDescription="Logo" />
     </FrameLayout>
 
-    <!-- Nome do Canal -->
-    <TextView
-        android:id="@+id/txt_row_title"
+    <!-- Nome do Canal + Programa Ao Vivo (EPG) -->
+    <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="10dp"
-        android:layout_marginEnd="8dp"
+        android:layout_marginEnd="6dp"
         android:layout_weight="1"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:text="Globo SP FHD"
-        android:textColor="@color/wd_text_white"
-        android:textSize="14sp"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/txt_row_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Globo SP FHD"
+            android:textColor="@color/wd_text_white"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/txt_row_epg"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="▶ Programação ao vivo"
+            android:textColor="#7D93B2"
+            android:textSize="10sp" />
+    </LinearLayout>
+
+    <!-- Badge Qualidade Discreto (4K / FHD / HD) -->
+    <TextView
+        android:id="@+id/txt_row_badge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="4dp"
+        android:background="@drawable/bg_wd_channel_tag"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:text="FHD"
+        android:textColor="#38BDF8"
+        android:textSize="9sp"
         android:textStyle="bold" />
 
-    <!-- Ícone de Favorito -->
+    <!-- Ícone de Favorito (só aparece quando favoritado) -->
     <ImageView
         android:id="@+id/btn_row_favorite"
-        android:layout_width="16dp"
-        android:layout_height="16dp"
+        android:layout_width="14dp"
+        android:layout_height="14dp"
         android:src="@drawable/ic_heart_fav"
-        android:alpha="0.8"
+        android:visibility="gone"
         android:contentDescription="Favorito" />
 
-    <!-- Elementos mantidos para compatibilidade de código -->
+    <!-- Elementos ocultos de compatibilidade -->
     <TextView
-        android:id="@+id/txt_row_epg"
+        android:id="@+id/txt_row_tv_tag"
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:visibility="gone" />
@@ -87,12 +110,6 @@
     <ProgressBar
         android:id="@+id/pb_row_progress"
         style="?android:attr/progressBarStyleHorizontal"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:visibility="gone" />
-
-    <TextView
-        android:id="@+id/txt_row_badge"
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:visibility="gone" />
