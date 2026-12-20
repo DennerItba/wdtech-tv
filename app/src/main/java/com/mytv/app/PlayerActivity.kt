@@ -395,43 +395,45 @@ class PlayerActivity : AppCompatActivity() {
     private fun startStallWatchdog(channel: Channel) {
         cancelStallWatchdog()
         val runnable = Runnable {
+            val active = currentChannel ?: channel
             if (!isFinishing && !isDestroyed && (player?.playbackState == Player.STATE_BUFFERING || player?.playbackState == Player.STATE_IDLE)) {
-                android.util.Log.w("WDTECH_NETFLIX", "Stall detectado (3.5s) no canal ${channel.title}. Acionando auto-failover instantâneo...")
-                triggerAutoFailover(channel, "Stall de buffer detectado (3.5s)")
+                android.util.Log.w("WDTECH_NETFLIX", "Stall detectado (7.5s) no canal ${active.title}. Acionando auto-failover...")
+                triggerAutoFailover(active, "Stall de buffer detectado (7.5s)")
             }
         }
         stallWatchdogRunnable = runnable
-        stallWatchdogHandler.postDelayed(runnable, 3500L)
+        stallWatchdogHandler.postDelayed(runnable, 7500L)
     }
 
     private fun buildStreamCandidates(channel: Channel, customUrl: String? = null): List<String> {
         val result = mutableListOf<String>()
         val sid = channel.id.removePrefix("ch_").removePrefix("ch_jogos_")
             .ifEmpty { Regex("""/(\d+)(?:\.ts|\.m3u8)?$""").find(customUrl ?: channel.streamUrl)?.groupValues?.get(1) ?: "" }
+        val activeHost = com.mytv.app.data.ChannelRepository.getActiveServerHost()
 
         if (!customUrl.isNullOrEmpty()) {
             result.add(customUrl)
         }
 
         if (sid.isNotEmpty()) {
-            // 1º) CDN9 HLS Primário de Alta Velocidade e Sincronismo Perfeito A/V (0.68s)
-            val u1 = "http://cdn9.my:80/726hjvc/693bjjz/$sid.m3u8"
+            // 1º) CDN9 TS Direto Ultra Rápido (1.38s — abertura instantânea sem esperar bloco de 4MB)
+            val u1 = "http://cdn9.my:80/live/726hjvc/693bjjz/$sid.ts"
             if (!result.contains(u1)) result.add(u1)
 
-            // 2º) Servidor Master HLS (1.09s)
-            val u2 = "http://meusiteliberta01.xyz:80/726hjvc/693bjjz/$sid.m3u8"
+            // 2º) Servidor Upstream Oficial TS (1.40s — atualizado dinamicamente via API)
+            val u2 = "http://$activeHost:80/live/726hjvc/693bjjz/$sid.ts"
             if (!result.contains(u2)) result.add(u2)
 
-            // 3º) NSLista M3U TS Ultra Rápido (0.80s)
-            val u3 = "http://nslistam3u6olwz.xyz:80/726hjvc/693bjjz/$sid.ts"
+            // 3º) CDN9 TS Rota Alternativa (1.59s)
+            val u3 = "http://cdn9.my:80/726hjvc/693bjjz/$sid.ts"
             if (!result.contains(u3)) result.add(u3)
 
-            // 4º) CDN9 TS Direto de Alta Disponibilidade (1.06s)
-            val u4 = "http://cdn9.my:80/726hjvc/693bjjz/$sid.ts"
+            // 4º) CDN9 HLS M3U8 Fallback
+            val u4 = "http://cdn9.my:80/726hjvc/693bjjz/$sid.m3u8"
             if (!result.contains(u4)) result.add(u4)
 
-            // 5º) Servidor Master TS (1.17s)
-            val u5 = "http://meusiteliberta01.xyz:80/726hjvc/693bjjz/$sid.ts"
+            // 5º) Servidor Upstream HLS M3U8 Fallback
+            val u5 = "http://$activeHost:80/726hjvc/693bjjz/$sid.m3u8"
             if (!result.contains(u5)) result.add(u5)
 
             // 6º) CDN9 Raw Stream
@@ -478,6 +480,7 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun startStream(channel: Channel, customUrl: String? = null) {
         cancelStallWatchdog()
+        retryHandler.removeCallbacksAndMessages(null)
         streamCandidates = buildStreamCandidates(channel, customUrl)
         currentCandidateIndex = 0
         val targetUrl = streamCandidates.firstOrNull() ?: channel.streamUrl
@@ -533,19 +536,20 @@ class PlayerActivity : AppCompatActivity() {
             playWhenReady = true
             addListener(object : Player.Listener {
                 override fun onPlaybackStateChanged(state: Int) {
+                    val activeCh = currentChannel ?: channel
                     when (state) {
                         Player.STATE_BUFFERING -> {
                             showBufferingWithDebounce(500L)
-                            startStallWatchdog(channel)
+                            startStallWatchdog(activeCh)
                         }
                         Player.STATE_READY -> {
                             cancelStallWatchdog()
                             hideBuffering()
                             errorLayout.visibility = View.GONE
                             retryCount = 0
-                            if (channel.resumePositionMs > 0L) {
-                                val targetPos = channel.resumePositionMs
-                                channel.resumePositionMs = 0L
+                            if (activeCh.resumePositionMs > 0L) {
+                                val targetPos = activeCh.resumePositionMs
+                                activeCh.resumePositionMs = 0L
                                 this@apply.seekTo(targetPos)
                                 Toast.makeText(this@PlayerActivity, "Continuando de onde parou", Toast.LENGTH_SHORT).show()
                             }
@@ -556,10 +560,10 @@ class PlayerActivity : AppCompatActivity() {
                             hideBuffering()
                             val dur = this@apply.duration
                             if (dur > 0) {
-                                com.mytv.app.data.WatchProgressRepository.removeProgress(this@PlayerActivity, channel.id)
+                                com.mytv.app.data.WatchProgressRepository.removeProgress(this@PlayerActivity, activeCh.id)
                             }
                             if (!isPlaybackMode) {
-                                triggerAutoFailover(channel, "Stream finalizado pelo servidor (EOF)")
+                                triggerAutoFailover(activeCh, "Stream finalizado pelo servidor (EOF)")
                             }
                         }
                         Player.STATE_IDLE -> {
@@ -570,7 +574,8 @@ class PlayerActivity : AppCompatActivity() {
 
                 override fun onPlayerError(error: PlaybackException) {
                     cancelStallWatchdog()
-                    triggerAutoFailover(channel, "Erro no player: ${error.errorCodeName}")
+                    val activeCh = currentChannel ?: channel
+                    triggerAutoFailover(activeCh, "Erro no player: ${error.errorCodeName}")
                 }
             })
         }

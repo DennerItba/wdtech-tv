@@ -402,7 +402,7 @@ class MainActivity : AppCompatActivity() {
             layoutVodCatalogMode.visibility = View.GONE
             layoutSettingsMode.visibility = View.GONE
 
-            txtHomeVersion.text = "Versão 3.3.1"
+            txtHomeVersion.text = "Versão 3.3.2"
             txtDeviceKey.text = "Chave do dispositivo: " + getDeviceKey(this)
 
             Handler(Looper.getMainLooper()).postDelayed({
@@ -450,10 +450,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun reloadApplicationData() {
-        Toast.makeText(this, "Recarregando canais e catálogos...", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Sincronizando canais ao vivo com o servidor...", Toast.LENGTH_SHORT).show()
         lifecycleScope.launch(Dispatchers.IO) {
             try {
                 VodRepository.clearCache()
+                ChannelRepository.syncLiveCatalogFromServer()
                 val loaded = EpgRepository.enrichCategories(
                     ChannelRepository.getCategoriesForSection(MainSection.TV)
                 )
@@ -461,7 +462,13 @@ class MainActivity : AppCompatActivity() {
                     if (!isFinishing && !isDestroyed) {
                         tvCategories = loaded
                         tvCategoryAdapter?.updateCategories(loaded)
-                        Toast.makeText(this@MainActivity, "WDTECH TV: Aplicativo recarregado com sucesso!", Toast.LENGTH_SHORT).show()
+                        currentTvCategory?.let { prev ->
+                            val updated = loaded.find { it.id == prev.id } ?: loaded.firstOrNull()
+                            if (updated != null && currentMode == ScreenMode.TV) {
+                                setTvCategory(updated, autoFocusChannel = false)
+                            }
+                        }
+                        Toast.makeText(this@MainActivity, "WDTECH TV: Canais atualizados com sucesso!", Toast.LENGTH_SHORT).show()
                     }
                 }
             } catch (t: Throwable) {
@@ -532,6 +539,28 @@ class MainActivity : AppCompatActivity() {
                         currentTvCategory = loaded.first()
                     }
                     onLoaded?.invoke()
+                }
+
+                // Sincronização silenciosa em segundo plano para manter 100% dos canais e domínio upstream sempre válidos
+                val synced = ChannelRepository.syncLiveCatalogFromServer()
+                if (synced) {
+                    val freshCats = EpgRepository.enrichCategories(
+                        ChannelRepository.getCategoriesForSection(MainSection.TV)
+                    )
+                    withContext(Dispatchers.Main) {
+                        if (isFinishing || isDestroyed) return@withContext
+                        tvCategories = freshCats
+                        tvCategoryAdapter?.updateCategories(freshCats)
+                        val activeId = currentTvCategory?.id
+                        val updatedCat = freshCats.find { it.id == activeId } ?: freshCats.firstOrNull()
+                        if (updatedCat != null) {
+                            currentTvCategory = updatedCat
+                            if (currentMode == ScreenMode.TV) {
+                                txtCategoryBadge.text = updatedCat.channels.size.toString()
+                                channelAdapter.updateChannels(updatedCat.channels)
+                            }
+                        }
+                    }
                 }
             } catch (t: Throwable) {
                 android.util.Log.e("WDTECH_INIT", "Erro ao carregar dados de TV", t)
@@ -1400,35 +1429,37 @@ class MainActivity : AppCompatActivity() {
     private fun startPreviewWatchdog(channel: Channel) {
         cancelPreviewWatchdog()
         val runnable = Runnable {
+            val active = currentPlayingChannel ?: channel
             if (!isFinishing && !isDestroyed && (exoPlayer?.playbackState == Player.STATE_BUFFERING || exoPlayer?.playbackState == Player.STATE_IDLE)) {
-                android.util.Log.w("WDTECH_NETFLIX", "Preview stall detectado (3.5s) no canal ${channel.title}. Acionando auto-failover instantâneo...")
-                triggerPreviewFailover(channel, "Stall de buffer no preview (3.5s)")
+                android.util.Log.w("WDTECH_NETFLIX", "Preview stall detectado (6.5s) no canal ${active.title}. Acionando auto-failover...")
+                triggerPreviewFailover(active, "Stall de buffer no preview (6.5s)")
             }
         }
         previewWatchdogRunnable = runnable
-        previewWatchdogHandler.postDelayed(runnable, 3500L)
+        previewWatchdogHandler.postDelayed(runnable, 6500L)
     }
 
     private fun buildStreamCandidates(channel: Channel): List<String> {
         val result = mutableListOf<String>()
         val sid = channel.id.removePrefix("ch_").removePrefix("ch_jogos_")
             .ifEmpty { Regex("""/(\d+)(?:\.ts|\.m3u8)?$""").find(channel.streamUrl)?.groupValues?.get(1) ?: "" }
+        val activeHost = ChannelRepository.getActiveServerHost()
 
         if (sid.isNotEmpty()) {
-            // 1º) CDN9 HLS Primário de Alta Velocidade e Sincronismo Perfeito A/V (0.68s)
-            result.add("http://cdn9.my:80/726hjvc/693bjjz/$sid.m3u8")
+            // 1º) CDN9 TS Direto Ultra Rápido (1.38s — abertura instantânea)
+            result.add("http://cdn9.my:80/live/726hjvc/693bjjz/$sid.ts")
 
-            // 2º) Servidor Master HLS (1.09s)
-            result.add("http://meusiteliberta01.xyz:80/726hjvc/693bjjz/$sid.m3u8")
+            // 2º) Servidor Upstream Oficial TS (1.40s — atualizado dinamicamente via API)
+            result.add("http://$activeHost:80/live/726hjvc/693bjjz/$sid.ts")
 
-            // 3º) NSLista M3U TS Ultra Rápido (0.80s)
-            result.add("http://nslistam3u6olwz.xyz:80/726hjvc/693bjjz/$sid.ts")
-
-            // 4º) CDN9 TS Direto de Alta Disponibilidade (1.06s)
+            // 3º) CDN9 TS Rota Alternativa (1.59s)
             result.add("http://cdn9.my:80/726hjvc/693bjjz/$sid.ts")
 
-            // 5º) Servidor Master TS (1.17s)
-            result.add("http://meusiteliberta01.xyz:80/726hjvc/693bjjz/$sid.ts")
+            // 4º) CDN9 HLS M3U8 Fallback
+            result.add("http://cdn9.my:80/726hjvc/693bjjz/$sid.m3u8")
+
+            // 5º) Servidor Upstream HLS M3U8 Fallback
+            result.add("http://$activeHost:80/726hjvc/693bjjz/$sid.m3u8")
 
             // 6º) CDN9 Raw Stream
             result.add("http://cdn9.my/726hjvc/693bjjz/$sid")
@@ -1714,13 +1745,12 @@ class MainActivity : AppCompatActivity() {
         val btnOk = dialog.findViewById<Button>(R.id.btn_dialog_exit_sim)
 
         val info = buildString {
-            append("📡 Listas IPTV Ativas no App (Ordem de Prioridade):\n\n")
-            append("1º 🟢 Link Curto (M3U):\n   http://e.nslistam3u6olwz.xyz/p/726hjvc/693bjjz/m3u\n\n")
-            append("2º 🟡 Link (HLS):\n   http://nslistam3u6olwz.xyz/...&output=hls\n\n")
-            append("3º 🟡 Link Curto (HLS):\n   http://e.nslistam3u6olwz.xyz/p/726hjvc/693bjjz/hls\n\n")
-            append("4º 🔴 Link (SSIPTV):\n   http://e.cdn9.my/p/726hjvc/693bjjz/ssiptv\n\n")
+            append("📡 Servidores IPTV Ativos (Auto-Sync em Tempo Real):\n\n")
+            append("1º 🟢 CDN9 TS Ultra Rápido:\n   http://cdn9.my:80/live/...\n\n")
+            append("2º 🟢 Servidor Upstream Dinâmico:\n   http://${ChannelRepository.getActiveServerHost()}:80/live/...\n\n")
+            append("3º 🟡 Fallback HLS M3U8 (CDN9 + Upstream)\n\n")
             append("⚙️ DNS STB Integrados (Anti-Bloqueio):\n   173.208.207.156 • 158 • 157 • 178.156.242.193\n")
-            append("⚡ Multi-CDN Auto-Failover Ativo (2.341 canais sincronizados)")
+            append("⚡ Auto-Atualização de Canais Ativa (2.658 canais sincronizados)")
         }
         txtMsg?.text = info
         btnVoltar?.visibility = View.GONE

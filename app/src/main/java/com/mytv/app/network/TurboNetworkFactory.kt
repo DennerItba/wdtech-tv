@@ -34,16 +34,9 @@ object TurboNetworkFactory {
                 InetAddress.getByName("104.21.67.27"),
                 InetAddress.getByName("172.67.211.148")
             ),
-            "meusiteliberta01.xyz" to listOf(
-                InetAddress.getByName("104.21.28.254"),
-                InetAddress.getByName("172.67.171.51")
-            ),
-            "nslistam3u6olwz.xyz" to listOf(
-                InetAddress.getByName("104.21.64.142"),
-                InetAddress.getByName("172.67.151.145")
-            ),
-            "suportepriorizado.xyz" to listOf(
-                InetAddress.getByName("82.27.71.221")
+            "proxipalmeiraprogresso.help" to listOf(
+                InetAddress.getByName("104.21.25.122"),
+                InetAddress.getByName("172.67.134.56")
             )
         )
 
@@ -156,12 +149,12 @@ object TurboNetworkFactory {
         // Pool de conexões otimizado para streaming contínuo sem reabertura de sockets
         val pool = ConnectionPool(32, 5, TimeUnit.MINUTES)
 
-        // Timeouts calibrados (4.0s conexão / 10.0s leitura) para estabilidade máxima sem descarte de pacotes HLS
+        // Timeouts calibrados (3.5s conexão / 8.0s leitura) para abertura veloz e estabilidade máxima
         val clientBuilder = OkHttpClient.Builder()
             .connectionPool(pool)
-            .connectTimeout(4000, TimeUnit.MILLISECONDS)
-            .readTimeout(10000, TimeUnit.MILLISECONDS)
-            .writeTimeout(4000, TimeUnit.MILLISECONDS)
+            .connectTimeout(3500, TimeUnit.MILLISECONDS)
+            .readTimeout(8000, TimeUnit.MILLISECONDS)
+            .writeTimeout(3500, TimeUnit.MILLISECONDS)
             .retryOnConnectionFailure(true)
             .followRedirects(true)
             .followSslRedirects(true)

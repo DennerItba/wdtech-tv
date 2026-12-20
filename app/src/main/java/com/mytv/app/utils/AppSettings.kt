@@ -37,9 +37,9 @@ object AppSettings {
 
     fun getBufferConfig(context: Context): BufferConfig {
         return when (getBufferMode(context)) {
-            BUFFER_FAST -> BufferConfig(15_000, 30_000, 1_500, 2_500)
-            BUFFER_STABLE -> BufferConfig(35_000, 70_000, 3_000, 4_000)
-            else -> BufferConfig(25_000, 50_000, 2_000, 3_000) // BALANCED (Modo Anti-Travamento Profundo)
+            BUFFER_FAST -> BufferConfig(10_000, 25_000, 800, 1_800)
+            BUFFER_STABLE -> BufferConfig(30_000, 60_000, 1_800, 3_500)
+            else -> BufferConfig(20_000, 45_000, 1_000, 2_500) // BALANCED (Abertura Instantânea + Anti-Travamento)
         }
     }
 

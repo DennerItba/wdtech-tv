@@ -11,6 +11,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
+import java.io.File
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
@@ -21,73 +22,105 @@ object ChannelRepository {
     private const val SERVER_BASE = "http://cdn9.my:80"
     private const val USERNAME = "726hjvc"
     private const val PASSWORD = "693bjjz"
+    private const val LIVE_CACHE_FILE = "live_channels_cache.json"
+
+    @Volatile
+    private var activeServerHost: String = "proxipalmeiraprogresso.help"
 
     @Volatile
     private var cachedCategories: List<ChannelCategory>? = null
     private val lock = Any()
 
+    fun getActiveServerHost(): String = activeServerHost
+
     fun getCategories(): List<ChannelCategory> {
         cachedCategories?.let { return it }
         synchronized(lock) {
             cachedCategories?.let { return it }
-            val loaded = loadFromAssets()
+            val loaded = loadFromLocalCache() ?: loadFromAssets()
             cachedCategories = loaded
             return loaded
         }
     }
 
+    private fun loadFromLocalCache(): List<ChannelCategory>? {
+        return try {
+            val file = File(App.instance.filesDir, LIVE_CACHE_FILE)
+            if (!file.exists() || file.length() < 1024) return null
+            val jsonText = file.readText(Charsets.UTF_8)
+            val parsed = parseCategoriesJson(jsonText)
+            if (parsed.size >= 5) {
+                Log.i(TAG, "Carregadas ${parsed.size} categorias do cache sincronizado ao vivo.")
+                parsed
+            } else null
+        } catch (t: Throwable) {
+            Log.w(TAG, "Cache local ignorado: ${t.message}")
+            null
+        }
+    }
+
     private fun loadFromAssets(): List<ChannelCategory> {
-        val list = mutableListOf<ChannelCategory>()
-        try {
+        return try {
             val app = App.instance
             val inputStream = app.assets.open("channels.json")
             val reader = BufferedReader(InputStreamReader(inputStream, Charsets.UTF_8))
             val jsonText = reader.use { it.readText() }
-            val jsonArray = JSONArray(jsonText)
+            val list = parseCategoriesJson(jsonText)
+            Log.i(TAG, "Carregadas ${list.size} categorias com sucesso dos assets.")
+            if (list.isNotEmpty()) list else getFallbackCategories()
+        } catch (t: Throwable) {
+            Log.e(TAG, "Erro ao carregar canais dos assets: ${t.message}", t)
+            getFallbackCategories()
+        }
+    }
 
-            for (i in 0 until jsonArray.length()) {
-                val catObj = jsonArray.getJSONObject(i)
-                val catId = catObj.optString("id")
-                val catName = catObj.optString("name")
-                val iconName = catObj.optString("icon", "ic_all_channels")
-                val isLocked = catObj.optBoolean("isLocked", false)
-                val iconRes = resolveIconRes(iconName)
+    private fun parseCategoriesJson(jsonText: String): List<ChannelCategory> {
+        val list = mutableListOf<ChannelCategory>()
+        val jsonArray = JSONArray(jsonText)
+        for (i in 0 until jsonArray.length()) {
+            val catObj = jsonArray.getJSONObject(i)
+            val catId = catObj.optString("id")
+            val catName = catObj.optString("name")
+            val iconName = catObj.optString("icon", "ic_all_channels")
+            val isLocked = catObj.optBoolean("isLocked", false)
+            val iconRes = resolveIconRes(iconName)
 
-                val channelsArray = catObj.optJSONArray("channels") ?: JSONArray()
-                val channelsList = mutableListOf<Channel>()
+            val channelsArray = catObj.optJSONArray("channels") ?: JSONArray()
+            val channelsList = mutableListOf<Channel>()
 
-                for (j in 0 until channelsArray.length()) {
-                    val chObj = channelsArray.getJSONObject(j)
-                    val id = chObj.optString("id")
-                    val number = chObj.optString("number")
-                    val title = chObj.optString("title")
-                    val category = chObj.optString("category")
-                    val streamUrl = chObj.optString("streamUrl")
-                    val logoUrl = chObj.optString("logoUrl").takeIf { it.isNotEmpty() }
-                    val quality = chObj.optString("quality", "HD")
+            for (j in 0 until channelsArray.length()) {
+                val chObj = channelsArray.getJSONObject(j)
+                val id = chObj.optString("id")
+                val number = chObj.optString("number")
+                val title = chObj.optString("title")
+                val category = chObj.optString("category")
+                val streamUrl = chObj.optString("streamUrl")
+                val logoUrl = chObj.optString("logoUrl").takeIf { it.isNotEmpty() }
+                val quality = chObj.optString("quality", "HD")
 
-                    val backupsArray = chObj.optJSONArray("backupUrls")
-                    val backups = mutableListOf<String>()
-                    if (backupsArray != null) {
-                        for (k in 0 until backupsArray.length()) {
-                            backups.add(backupsArray.getString(k))
-                        }
+                val backupsArray = chObj.optJSONArray("backupUrls")
+                val backups = mutableListOf<String>()
+                if (backupsArray != null) {
+                    for (k in 0 until backupsArray.length()) {
+                        backups.add(backupsArray.getString(k))
                     }
-
-                    channelsList.add(
-                        Channel(
-                            id = id,
-                            number = number,
-                            title = title,
-                            category = category,
-                            streamUrl = streamUrl,
-                            logoUrl = logoUrl,
-                            quality = quality,
-                            backupUrls = backups
-                        )
-                    )
                 }
 
+                channelsList.add(
+                    Channel(
+                        id = id,
+                        number = number,
+                        title = title,
+                        category = category,
+                        streamUrl = streamUrl,
+                        logoUrl = logoUrl,
+                        quality = quality,
+                        backupUrls = backups
+                    )
+                )
+            }
+
+            if (channelsList.isNotEmpty()) {
                 list.add(
                     ChannelCategory(
                         id = catId,
@@ -98,12 +131,201 @@ object ChannelRepository {
                     )
                 )
             }
-            Log.i(TAG, "Carregadas ${list.size} categorias com sucesso dos assets.")
-        } catch (t: Throwable) {
-            Log.e(TAG, "Erro ao carregar canais dos assets: ${t.message}", t)
-            return getFallbackCategories()
         }
-        return if (list.isNotEmpty()) list else getFallbackCategories()
+        return list
+    }
+
+    /**
+     * Sincroniza automaticamente o domínio ativo do servidor e todos os canais ao vivo (IDs atualizados),
+     * impedindo que canais parem de abrir quando o provedor rotacionar stream_ids ou domínios.
+     */
+    suspend fun syncLiveCatalogFromServer(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            // 1. Descobre o domínio upstream mais atual (server_info.url)
+            val infoRaw = httpGet("$SERVER_BASE/player_api.php?username=$USERNAME&password=$PASSWORD")
+            if (!infoRaw.isNullOrEmpty()) {
+                val infoObj = JSONObject(infoRaw)
+                val host = infoObj.optJSONObject("server_info")?.optString("url", "")?.trim().orEmpty()
+                if (host.isNotEmpty() && !host.contains(" ")) {
+                    activeServerHost = host
+                    Log.i(TAG, "Servidor upstream ativo atualizado: $activeServerHost")
+                }
+            }
+
+            // 2. Baixa categorias e streams ativos em tempo real
+            val catsRaw = httpGet("$SERVER_BASE/player_api.php?username=$USERNAME&password=$PASSWORD&action=get_live_categories")
+                ?: return@withContext false
+            val streamsRaw = httpGet("$SERVER_BASE/player_api.php?username=$USERNAME&password=$PASSWORD&action=get_live_streams")
+                ?: return@withContext false
+
+            val srvCats = JSONArray(catsRaw)
+            val srvStreams = JSONArray(streamsRaw)
+            if (srvStreams.length() < 100) return@withContext false
+
+            data class CatMeta(val id: String, val name: String, val icon: String, val locked: Boolean, val order: Int)
+            val catIdMap = HashMap<String, CatMeta>()
+            for (i in 0 until srvCats.length()) {
+                val c = srvCats.getJSONObject(i)
+                val cid = c.optString("category_id")
+                val cname = c.optString("category_name", "Outros").trim()
+                val n = cname.uppercase()
+                val meta = when {
+                    n.contains("ADULTO") || n.contains("+18") || n.contains("ONLYFAN") || n.contains("XXX") ->
+                        CatMeta("cat_adultos", "🔞 Adultos +18", "ic_all_channels", true, 999)
+                    n.contains("ABERTOS") -> CatMeta("cat_abertos", "📺 Canais Abertos", "ic_all_channels", false, 1)
+                    n.contains("GLOBO SUDESTE") -> CatMeta("cat_globo_sudeste", "🔵 Globo Sudeste", "ic_all_channels", false, 2)
+                    n.contains("GLOBO NORDESTE") -> CatMeta("cat_globo_nordeste", "🔵 Globo Nordeste", "ic_all_channels", false, 3)
+                    n.contains("GLOBO SUL") -> CatMeta("cat_globo_sul", "🔵 Globo Sul", "ic_all_channels", false, 4)
+                    n.contains("GLOBO CENTRO") -> CatMeta("cat_globo_centro_oeste", "🔵 Globo Centro-Oeste", "ic_all_channels", false, 5)
+                    n.contains("GLOBO NORTE") -> CatMeta("cat_globo_norte", "🔵 Globo Norte", "ic_all_channels", false, 6)
+                    n.contains("RECORD") -> CatMeta("cat_record", "🔴 Rede Record", "ic_all_channels", false, 7)
+                    n.contains("SBT") -> CatMeta("cat_sbt", "🟡 Rede SBT", "ic_all_channels", false, 8)
+                    n.contains("BAND") -> CatMeta("cat_band", "🟢 Rede Band", "ic_all_channels", false, 9)
+                    n.contains("JOGOS DO DIA") -> CatMeta("cat_jogos_dia", "🏆 Jogos do Dia (Ao Vivo)", "ic_sports_tv", false, 10)
+                    n.contains("PREMIERE") -> CatMeta("cat_premiere", "⚽ Premiere FC", "ic_premiere", false, 11)
+                    n.contains("SPORTV") -> CatMeta("cat_sportv", "📺 SporTV", "ic_sports_tv", false, 12)
+                    n.contains("ESPN") -> CatMeta("cat_espn", "🌐 Rede ESPN", "ic_sports_tv", false, 13)
+                    n.contains("LUTA") || n.contains("UFC") || n.contains("COMBATE") -> CatMeta("cat_lutas", "🥊 Combate & UFC", "ic_sports_tv", false, 14)
+                    n.contains("TELECINE") -> CatMeta("cat_telecine", "🎬 Rede Telecine", "ic_movie_vod", false, 15)
+                    n.contains("HBO MAX") -> CatMeta("cat_hbomax", "💜 HBO Max Canais", "ic_movie_vod", false, 36)
+                    n.contains("HBO") -> CatMeta("cat_hbo", "🍿 Rede HBO", "ic_movie_vod", false, 16)
+                    n.contains("FILMES") -> CatMeta("cat_filmes", "🎥 Filmes & Séries", "ic_movie_vod", false, 17)
+                    n.contains("CINE SKY") || n.contains("CINESKY") -> CatMeta("cat_cinesky", "📡 Cine Sky PPV", "ic_movie_vod", false, 18)
+                    n.contains("INFANTI") -> CatMeta("cat_kids", "👶 Canais Infantis", "ic_star_kids", false, 19)
+                    n.contains("NOTÍCIA") || n.contains("NOTICIA") -> CatMeta("cat_noticias", "📰 Notícias & Jornalismo", "ic_all_channels", false, 20)
+                    n.contains("DOCUMENT") -> CatMeta("cat_docs", "🌍 Documentários", "ic_all_channels", false, 21)
+                    n.contains("VARIEDADE") -> CatMeta("cat_variedades", "🎭 Variedades", "ic_all_channels", false, 22)
+                    n.contains("DESENHO") || n.contains("ANIME") -> CatMeta("cat_24h_desenhos", "🎈 24H - Desenhos & Animes", "ic_star_kids", false, 24)
+                    n.contains("24H") && (n.contains("SERIE") || n.contains("DORAMA")) -> CatMeta("cat_24h_series", "⏳ 24H - Séries & Doramas", "ic_series_vod", false, 25)
+                    n.contains("24H") && (n.contains("SHOW") || n.contains("RELAX") || n.contains("PEGADINHA")) -> CatMeta("cat_24h_shows", "🎸 24H - Shows & Entretenimento", "ic_all_channels", false, 26)
+                    n.contains("4K") -> CatMeta("cat_4k", "💎 Canais 4K UHD", "ic_all_channels", false, 28)
+                    n.contains("NBA") -> CatMeta("cat_nba", "🏀 PPV NBA League Pass", "ic_sports_tv", false, 31)
+                    n.contains("NFL") -> CatMeta("cat_nfl", "🏈 PPV NFL Game Pass", "ic_sports_tv", false, 32)
+                    n.contains("PAY-PER-VIEW") || n.contains("PPV") -> CatMeta("cat_ppv", "🎟️ Pay-Per-View & Eventos", "ic_sports_tv", false, 30)
+                    n.contains("DISNEY") -> CatMeta("cat_disney", "🏰 Disney+ Canais", "ic_star_kids", false, 33)
+                    n.contains("PRIME") -> CatMeta("cat_prime", "📦 Prime Vídeo Canais", "ic_movie_vod", false, 34)
+                    n.contains("PARAMOUNT") -> CatMeta("cat_paramount", "⛰️ Paramount+ Canais", "ic_movie_vod", false, 35)
+                    n.contains("RELIGIO") -> CatMeta("cat_religiosos", "🙏 Canais Religiosos", "ic_all_channels", false, 37)
+                    n.contains("RÁDIO") || n.contains("RADIO") -> CatMeta("cat_radios", "📻 Rádios Ao Vivo", "ic_all_channels", false, 38)
+                    n.contains("YOUTUBE") -> CatMeta("cat_youtube", "▶️ Canais YouTube", "ic_all_channels", false, 39)
+                    n.contains("PORTUGAL") -> CatMeta("cat_portugal", "🇵🇹 Canais de Portugal", "ic_all_channels", false, 40)
+                    n.contains("ESPANHA") -> CatMeta("cat_espanha", "🇪🇸 Canais da Espanha", "ic_all_channels", false, 41)
+                    n.contains("ESTADOS UNIDOS") -> CatMeta("cat_usa", "🇺🇸 Estados Unidos", "ic_all_channels", false, 42)
+                    n.contains("ITALIA") -> CatMeta("cat_italia", "🇮🇹 Itália", "ic_all_channels", false, 43)
+                    n.contains("PARAGUAY") -> CatMeta("cat_paraguay", "🇵🇾 Canais do Paraguay", "ic_all_channels", false, 44)
+                    n.contains("BOLIVIA") -> CatMeta("cat_bolivia", "🇧🇴 Bolívia", "ic_all_channels", false, 45)
+                    n.contains("AFRICA") -> CatMeta("cat_africa", "🌍 África", "ic_all_channels", false, 46)
+                    else -> CatMeta("cat_${cid}", "📺 $cname", "ic_all_channels", false, 50)
+                }
+                catIdMap[cid] = meta
+            }
+
+            val groupedMeta = LinkedHashMap<String, CatMeta>()
+            val groupedChannels = LinkedHashMap<String, MutableList<Channel>>()
+            val seenIds = HashSet<String>()
+            val upstream = activeServerHost
+
+            for (i in 0 until srvStreams.length()) {
+                val s = srvStreams.getJSONObject(i)
+                val sid = s.optString("stream_id", "").trim()
+                if (sid.isEmpty() || !seenIds.add(sid)) continue
+
+                val srvCid = s.optString("category_id", "")
+                val meta = catIdMap[srvCid] ?: CatMeta("cat_variedades", "🎭 Variedades", "ic_all_channels", false, 22)
+                groupedMeta.putIfAbsent(meta.id, meta)
+                val chList = groupedChannels.getOrPut(meta.id) { mutableListOf() }
+
+                val title = s.optString("name", "").trim()
+                val logo = s.optString("stream_icon", "").trim().takeIf { it.isNotEmpty() }
+                val tu = title.uppercase()
+                val quality = when {
+                    tu.contains("4K") || tu.contains("UHD") -> "4K"
+                    tu.contains("FHD") || tu.contains("1080") -> "FHD"
+                    tu.contains("SD") -> "SD"
+                    else -> "HD"
+                }
+                val num = String.format("%02d", chList.size + 1)
+                val chId = if (meta.id == "cat_jogos_dia") "ch_jogos_$sid" else "ch_$sid"
+
+                chList.add(
+                    Channel(
+                        id = chId,
+                        number = num,
+                        title = title,
+                        category = meta.name,
+                        streamUrl = "$SERVER_BASE/live/$USERNAME/$PASSWORD/$sid.ts",
+                        logoUrl = logo,
+                        quality = quality,
+                        backupUrls = listOf(
+                            "http://$upstream:80/live/$USERNAME/$PASSWORD/$sid.ts",
+                            "$SERVER_BASE/$USERNAME/$PASSWORD/$sid.ts",
+                            "$SERVER_BASE/$USERNAME/$PASSWORD/$sid.m3u8",
+                            "http://$upstream:80/$USERNAME/$PASSWORD/$sid.m3u8",
+                            "http://cdn9.my/$USERNAME/$PASSWORD/$sid"
+                        )
+                    )
+                )
+            }
+
+            val sortedMetas = groupedMeta.values.sortedWith(compareBy({ it.order }, { it.id }))
+            val finalCats = mutableListOf<ChannelCategory>()
+            val cacheJson = JSONArray()
+
+            for (m in sortedMetas) {
+                val chs = groupedChannels[m.id] ?: continue
+                if (chs.isEmpty()) continue
+                finalCats.add(
+                    ChannelCategory(
+                        id = m.id,
+                        name = m.name,
+                        iconRes = resolveIconRes(m.icon),
+                        isLocked = m.locked,
+                        channels = chs
+                    )
+                )
+                val cObj = JSONObject().apply {
+                    put("id", m.id)
+                    put("name", m.name)
+                    put("icon", m.icon)
+                    put("isLocked", m.locked)
+                    val arr = JSONArray()
+                    for (ch in chs) {
+                        val o = JSONObject().apply {
+                            put("id", ch.id)
+                            put("number", ch.number)
+                            put("title", ch.title)
+                            put("category", ch.category)
+                            put("streamUrl", ch.streamUrl)
+                            put("logoUrl", ch.logoUrl ?: "")
+                            put("quality", ch.quality)
+                            val bArr = JSONArray()
+                            ch.backupUrls.forEach { bArr.put(it) }
+                            put("backupUrls", bArr)
+                        }
+                        arr.put(o)
+                    }
+                    put("channels", arr)
+                }
+                cacheJson.put(cObj)
+            }
+
+            if (finalCats.isNotEmpty()) {
+                synchronized(lock) {
+                    cachedCategories = finalCats
+                }
+                try {
+                    File(App.instance.filesDir, LIVE_CACHE_FILE).writeText(cacheJson.toString(), Charsets.UTF_8)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Falha ao salvar cache local: ${e.message}")
+                }
+                Log.i(TAG, "Sincronizacao ao vivo concluida: ${finalCats.size} categorias, ${seenIds.size} canais ativos!")
+                return@withContext true
+            }
+            false
+        } catch (t: Throwable) {
+            Log.e(TAG, "Erro na sincronizacao ao vivo: ${t.message}")
+            false
+        }
     }
 
     private fun resolveIconRes(iconName: String): Int {
@@ -285,9 +507,10 @@ object ChannelRepository {
                         logoUrl = icon.takeIf { it.isNotEmpty() },
                         quality = "FHD",
                         backupUrls = listOf(
-                            "$SERVER_BASE/$USERNAME/$PASSWORD/$sid",
-                            "$SERVER_BASE/live/$USERNAME/$PASSWORD/$sid.m3u8",
-                            "http://e.cdn9.my/live/$USERNAME/$PASSWORD/$sid.ts"
+                            "http://$activeServerHost:80/live/$USERNAME/$PASSWORD/$sid.ts",
+                            "$SERVER_BASE/$USERNAME/$PASSWORD/$sid.ts",
+                            "$SERVER_BASE/$USERNAME/$PASSWORD/$sid.m3u8",
+                            "http://cdn9.my/$USERNAME/$PASSWORD/$sid"
                         )
                     )
                 )
@@ -300,14 +523,16 @@ object ChannelRepository {
 
     private fun httpGet(urlStr: String): String? {
         return try {
-            val conn = URL(urlStr).openConnection() as HttpURLConnection
-            conn.connectTimeout = 4000
-            conn.readTimeout = 4000
-            conn.setRequestProperty("User-Agent", "IPTVSmartersPlayer")
-            if (conn.responseCode == 200) {
-                conn.inputStream.bufferedReader().use { it.readText() }
-            } else null
+            val client = com.mytv.app.network.TurboNetworkFactory.getOkHttpClient(App.instance)
+            val request = okhttp3.Request.Builder()
+                .url(urlStr)
+                .header("User-Agent", "IPTVSmartersPro/3.1.5 VLC/3.0.18")
+                .build()
+            client.newCall(request).execute().use { resp ->
+                if (resp.isSuccessful) resp.body?.string() else null
+            }
         } catch (e: Exception) {
+            Log.w(TAG, "httpGet falhou ($urlStr): ${e.message}")
             null
         }
     }
