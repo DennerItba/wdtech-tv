@@ -25,7 +25,7 @@ object ChannelRepository {
     private const val LIVE_CACHE_FILE = "live_channels_cache.json"
 
     @Volatile
-    private var activeServerHost: String = "proxipalmeiraprogresso.help"
+    private var activeServerHost: String = "maincoqueiroprogresso.help"
 
     @Volatile
     private var cachedCategories: List<ChannelCategory>? = null
@@ -260,9 +260,9 @@ object ChannelRepository {
                 val baseHost = XtreamAccountManager.getServerHost()
                 val backups = mutableListOf(
                     "http://$upstream:80/live/$USERNAME/$PASSWORD/$sid.ts",
+                    "$SERVER_BASE/live/$USERNAME/$PASSWORD/$sid.m3u8",
+                    "http://$upstream:80/live/$USERNAME/$PASSWORD/$sid.m3u8",
                     "$SERVER_BASE/$USERNAME/$PASSWORD/$sid.ts",
-                    "$SERVER_BASE/$USERNAME/$PASSWORD/$sid.m3u8",
-                    "http://$upstream:80/$USERNAME/$PASSWORD/$sid.m3u8",
                     "http://$baseHost/$USERNAME/$PASSWORD/$sid"
                 ).distinct()
 
@@ -536,7 +536,7 @@ object ChannelRepository {
 
     private fun httpGet(urlStr: String): String? {
         return try {
-            val client = com.mytv.app.network.TurboNetworkFactory.getOkHttpClient(App.instance)
+            val client = com.mytv.app.network.TurboNetworkFactory.getVodOkHttpClient(App.instance)
             val request = okhttp3.Request.Builder()
                 .url(urlStr)
                 .header("User-Agent", "IPTVSmartersPro/3.1.5 VLC/3.0.18")

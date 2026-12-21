@@ -179,6 +179,7 @@ class MainActivity : AppCompatActivity() {
     private var previewWatchdogRunnable: Runnable? = null
     private var previewCandidates: List<String> = emptyList()
     private var previewCandidateIndex: Int = 0
+    private var previewRetryCount: Int = 0
 
     // VOD Selection
     private var currentVodCategories: List<ChannelCategory> = emptyList()
@@ -440,7 +441,7 @@ class MainActivity : AppCompatActivity() {
             layoutVodCatalogMode.visibility = View.GONE
             layoutSettingsMode.visibility = View.GONE
 
-            txtHomeVersion.text = "Versão 3.7.0"
+            txtHomeVersion.text = "Versão 3.7.1"
             txtDeviceKey.text = "Chave do dispositivo: " + getDeviceKey(this)
 
             Handler(Looper.getMainLooper()).postDelayed({
@@ -1703,7 +1704,7 @@ class MainActivity : AppCompatActivity() {
                 title = "Atualizações do App",
                 subtitle = "Verificar novas versões e novidades",
                 iconRes = R.drawable.ic_check_update,
-                badgeText = "v3.7.0",
+                badgeText = "v3.7.1",
                 description = "Verifica se há novas atualizações disponíveis no GitHub oficial da WDTECH TV. Atualizações automáticas trazem novos canais, correções de travamento e melhorias no player.",
                 actionButtonText = "Verificar Atualizações Agora (OK)"
             ),
@@ -1892,6 +1893,7 @@ class MainActivity : AppCompatActivity() {
                         }
                         Player.STATE_READY -> {
                             cancelPreviewWatchdog()
+                            previewRetryCount = 0
                             previewLoadingLayout.visibility = View.GONE
                         }
                         Player.STATE_ENDED -> {
@@ -1921,15 +1923,22 @@ class MainActivity : AppCompatActivity() {
 
     private fun startPreviewWatchdog(channel: Channel) {
         cancelPreviewWatchdog()
+        val bufferedBefore = exoPlayer?.bufferedPosition ?: 0L
         val runnable = Runnable {
             val active = currentPlayingChannel ?: channel
-            if (!isFinishing && !isDestroyed && (exoPlayer?.playbackState == Player.STATE_BUFFERING || exoPlayer?.playbackState == Player.STATE_IDLE)) {
-                android.util.Log.w("WDTECH_NETFLIX", "Preview stall detectado (6.5s) no canal ${active.title}. Acionando auto-failover...")
-                triggerPreviewFailover(active, "Stall de buffer no preview (6.5s)")
+            val p = exoPlayer
+            if (!isFinishing && !isDestroyed && p != null && (p.playbackState == Player.STATE_BUFFERING || p.playbackState == Player.STATE_IDLE)) {
+                // Se o buffer do preview está recebendo dados, não interrompe!
+                if (p.bufferedPosition > bufferedBefore + 500L) {
+                    startPreviewWatchdog(active)
+                    return@Runnable
+                }
+                android.util.Log.w("WDTECH_NETFLIX", "Preview stall real (18s sem dados) em ${active.title}. Acionando failover...")
+                triggerPreviewFailover(active, "Stall de buffer no preview (18s)")
             }
         }
         previewWatchdogRunnable = runnable
-        previewWatchdogHandler.postDelayed(runnable, 6500L)
+        previewWatchdogHandler.postDelayed(runnable, 18_000L)
     }
 
     private fun buildStreamCandidates(channel: Channel): List<String> {
@@ -1943,23 +1952,23 @@ class MainActivity : AppCompatActivity() {
         val pass = com.mytv.app.data.XtreamAccountManager.getPassword(this)
 
         if (sid.isNotEmpty()) {
-            // 1º) Servidor Principal TS Direto Ultra Rápido
+            // 1º) Servidor Principal TS Direto
             result.add("$base/live/$user/$pass/$sid.ts")
 
-            // 2º) Servidor Upstream Oficial TS (atualizado dinamicamente via API)
-            val u2 = "http://$activeHost:80/live/$user/$pass/$sid.ts"
+            // 2º) Servidor Principal HLS M3U8 (rota oficial /live/)
+            val u2 = "$base/live/$user/$pass/$sid.m3u8"
             if (!result.contains(u2)) result.add(u2)
 
-            // 3º) Rota Alternativa TS
-            val u3 = "$base/$user/$pass/$sid.ts"
+            // 3º) Servidor Upstream Oficial TS (atualizado dinamicamente via API)
+            val u3 = "http://$activeHost:80/live/$user/$pass/$sid.ts"
             if (!result.contains(u3)) result.add(u3)
 
-            // 4º) HLS M3U8 Fallback
-            val u4 = "$base/$user/$pass/$sid.m3u8"
+            // 4º) Servidor Upstream Oficial HLS M3U8
+            val u4 = "http://$activeHost:80/live/$user/$pass/$sid.m3u8"
             if (!result.contains(u4)) result.add(u4)
 
-            // 5º) Servidor Upstream HLS M3U8 Fallback
-            val u5 = "http://$activeHost:80/$user/$pass/$sid.m3u8"
+            // 5º) Rota Alternativa TS curta
+            val u5 = "$base/$user/$pass/$sid.ts"
             if (!result.contains(u5)) result.add(u5)
 
             // 6º) Raw Stream Fallback
@@ -1988,15 +1997,28 @@ class MainActivity : AppCompatActivity() {
             previewLoadingLayout.visibility = View.GONE
             return
         }
+        previewRetryCount++
+        if (previewRetryCount > 3) {
+            try { exoPlayer?.stop() } catch (_: Throwable) {}
+            txtBitrate.text = "PRESSIONE OK PARA TELA CHEIA"
+            return
+        }
+        try { exoPlayer?.stop() } catch (_: Throwable) {}
         previewCandidateIndex = (previewCandidateIndex + 1) % previewCandidates.size
         val nextUrl = previewCandidates[previewCandidateIndex]
-        android.util.Log.i("WDTECH_NETFLIX", "Preview failover [Candidato ${previewCandidateIndex + 1}/${previewCandidates.size}] para: $nextUrl ($reason)")
+        android.util.Log.i("WDTECH_NETFLIX", "Preview failover [$previewRetryCount/3] em 1.5s -> $nextUrl ($reason)")
         previewLoadingLayout.visibility = View.VISIBLE
-        playChannelPreviewInternal(channel, nextUrl)
+        txtBitrate.text = "ALTERNANDO ROTA ($previewRetryCount/3)..."
+        previewWatchdogHandler.postDelayed({
+            if (!isFinishing && !isDestroyed && currentMode == ScreenMode.TV && currentPlayingChannel?.id == channel.id) {
+                playChannelPreviewInternal(channel, nextUrl)
+            }
+        }, 1_500L)
     }
 
     private fun playChannelPreview(channel: Channel) {
         cancelPreviewWatchdog()
+        previewRetryCount = 0
         previewCandidates = buildStreamCandidates(channel)
         previewCandidateIndex = 0
         if (previewCandidates.isEmpty()) {
@@ -2051,12 +2073,15 @@ class MainActivity : AppCompatActivity() {
                 }
                 .build()
 
+            val liveErrorPolicy = androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(4)
             val mediaSource = if (targetUrl.contains(".m3u8")) {
                 HlsMediaSource.Factory(dataSourceFactory)
-                    .setAllowChunklessPreparation(false)
+                    .setAllowChunklessPreparation(true)
+                    .setLoadErrorHandlingPolicy(liveErrorPolicy)
                     .createMediaSource(mediaItem)
             } else {
                 DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
+                    .setLoadErrorHandlingPolicy(liveErrorPolicy)
                     .createMediaSource(mediaItem)
             }
 
@@ -2091,7 +2116,12 @@ class MainActivity : AppCompatActivity() {
             putExtra(PlayerActivity.EXTRA_CHANNEL_LIST, ArrayList(channelsInScope))
             putExtra(PlayerActivity.EXTRA_CHANNEL_INDEX, currentIndex)
         }
-        startActivity(intent)
+        // Pequena folga (250ms) para o servidor liberar o socket do preview antes de abrir a tela cheia (evita HTTP 401)
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (!isFinishing && !isDestroyed) {
+                startActivity(intent)
+            }
+        }, 250L)
     }
 
     private fun pausePreviewPlayer() {

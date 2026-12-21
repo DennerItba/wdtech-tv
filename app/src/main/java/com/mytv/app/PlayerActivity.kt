@@ -428,19 +428,19 @@ class PlayerActivity : AppCompatActivity() {
     private fun startStallWatchdog(channel: Channel) {
         cancelStallWatchdog()
         val isVod = isCurrentVod()
-        val timeoutMs = if (isVod) 28_000L else 7_500L
+        val timeoutMs = if (isVod) 28_000L else 18_000L
         val bufferedBefore = player?.bufferedPosition ?: 0L
         val runnable = Runnable {
             val active = currentChannel ?: channel
             val p = player
             if (!isFinishing && !isDestroyed && p != null && (p.playbackState == Player.STATE_BUFFERING || p.playbackState == Player.STATE_IDLE)) {
-                // Em VOD, se o buffer avançou nos últimos segundos, está baixando normalmente — não interrompe!
-                if (isVod && p.bufferedPosition > bufferedBefore + 2_000L) {
+                // Se o buffer continuou recebendo dados de vídeo, NÃO derruba a conexão — aguarda o 1º quadro!
+                if (p.bufferedPosition > bufferedBefore + 500L) {
                     startStallWatchdog(active)
                     return@Runnable
                 }
-                android.util.Log.w("WDTECH_NETFLIX", "Stall detectado (${timeoutMs / 1000}s) em ${active.title}. Acionando recuperação suave...")
-                triggerAutoFailover(active, "Stall de buffer (${timeoutMs / 1000}s)")
+                android.util.Log.w("WDTECH_NETFLIX", "Stall real detectado (${timeoutMs / 1000}s sem dados) em ${active.title}. Acionando recuperação...")
+                triggerAutoFailover(active, "Stall de buffer (${timeoutMs / 1000}s sem dados)")
             }
         }
         stallWatchdogRunnable = runnable
@@ -486,24 +486,24 @@ class PlayerActivity : AppCompatActivity() {
             .ifEmpty { Regex("""/(\d+)(?:\.ts|\.m3u8)?$""").find(primaryUrl)?.groupValues?.get(1) ?: "" }
 
         if (sid.isNotEmpty()) {
-            // 1º) Servidor Principal TS Direto Ultra Rápido
+            // 1º) Servidor Principal TS Direto
             val u1 = "$base/live/$user/$pass/$sid.ts"
             if (!result.contains(u1)) result.add(u1)
 
-            // 2º) Servidor Upstream Oficial TS (atualizado dinamicamente via API)
-            val u2 = "http://$activeHost:80/live/$user/$pass/$sid.ts"
+            // 2º) Servidor Principal HLS M3U8 (rota oficial /live/)
+            val u2 = "$base/live/$user/$pass/$sid.m3u8"
             if (!result.contains(u2)) result.add(u2)
 
-            // 3º) Rota Alternativa TS
-            val u3 = "$base/$user/$pass/$sid.ts"
+            // 3º) Servidor Upstream Oficial TS (atualizado dinamicamente via API)
+            val u3 = "http://$activeHost:80/live/$user/$pass/$sid.ts"
             if (!result.contains(u3)) result.add(u3)
 
-            // 4º) HLS M3U8 Fallback
-            val u4 = "$base/$user/$pass/$sid.m3u8"
+            // 4º) Servidor Upstream Oficial HLS M3U8
+            val u4 = "http://$activeHost:80/live/$user/$pass/$sid.m3u8"
             if (!result.contains(u4)) result.add(u4)
 
-            // 5º) Servidor Upstream HLS M3U8 Fallback
-            val u5 = "http://$activeHost:80/$user/$pass/$sid.m3u8"
+            // 5º) Rota Alternativa TS curta
+            val u5 = "$base/$user/$pass/$sid.ts"
             if (!result.contains(u5)) result.add(u5)
 
             // 6º) Raw Stream Fallback
@@ -534,6 +534,8 @@ class PlayerActivity : AppCompatActivity() {
         }
 
         val isVod = isCurrentVod()
+        val isAuthLimit = reason.contains("401", ignoreCase = true) || reason.contains("403", ignoreCase = true)
+
         if (isVod) {
             // Preserva o segundo exato do filme/episódio para continuar sem voltar ao 00:00!
             val curPos = player?.currentPosition ?: 0L
@@ -544,11 +546,15 @@ class PlayerActivity : AppCompatActivity() {
 
             retryCount++
             if (retryCount > 4) {
-                player?.stop()
+                try { player?.stop() } catch (_: Throwable) {}
                 hideBuffering()
-                txtErrorTitle.text = "Instabilidade no Servidor de Vídeo"
-                txtErrorMessage.text = "O servidor interrompeu temporariamente o envio deste título.\nSeu progresso foi salvo — clique em 'Tentar Novamente' para retomar."
-                txtErrorCountdown.text = "Dica: aguarde 3 segundos antes de tentar novamente."
+                txtErrorTitle.text = if (isAuthLimit) "Limite de Telas da Conta Atingido" else "Instabilidade no Servidor de Vídeo"
+                txtErrorMessage.text = if (isAuthLimit) {
+                    "Sua conta atingiu o limite máximo de conexões simultâneas em outro aparelho.\nFeche o app em outra TV/celular e pressione 'Tentar Novamente'."
+                } else {
+                    "O servidor interrompeu temporariamente o envio deste título.\nSeu progresso foi salvo — clique em 'Tentar Novamente' para retomar."
+                }
+                txtErrorCountdown.text = "Aguarde 3 segundos antes de tentar novamente."
                 errorLayout.visibility = View.VISIBLE
                 btnErrorRetry.requestFocus()
                 return
@@ -576,12 +582,37 @@ class PlayerActivity : AppCompatActivity() {
             return
         }
 
+        // TV Ao Vivo: fecha socket antigo antes de abrir novo para nunca estourar as conexões simultâneas (HTTP 401)
+        try {
+            player?.stop()
+        } catch (_: Throwable) {}
+
+        retryCount++
+        if (retryCount > maxAutoRetries) {
+            hideBuffering()
+            txtErrorTitle.text = if (isAuthLimit) "Limite de Telas da Conta Atingido" else "Canal Temporariamente Indisponível"
+            txtErrorMessage.text = if (isAuthLimit) {
+                "Todas as conexões simultâneas desta conta estão ocupadas no momento (HTTP 401).\nFeche o app em outro dispositivo ou tente novamente em instantes."
+            } else {
+                "O servidor do canal ${channel.title} não respondeu após $maxAutoRetries rotas.\nTente novamente ou escolha outro canal/qualidade (HD/SD)."
+            }
+            txtErrorCountdown.text = "Pressione OK em 'Tentar Novamente' ou Voltar à Grade."
+            errorLayout.visibility = View.VISIBLE
+            btnErrorRetry.requestFocus()
+            return
+        }
+
         currentCandidateIndex = (currentCandidateIndex + 1) % streamCandidates.size
         val nextUrl = streamCandidates[currentCandidateIndex]
-        android.util.Log.i("WDTECH_NETFLIX", "Failover suave contínuo [Candidato ${currentCandidateIndex + 1}/${streamCandidates.size}] para: $nextUrl ($reason)")
+        val delayMs = if (isAuthLimit) 2_800L else 1_400L
+        android.util.Log.i("WDTECH_NETFLIX", "Failover TV [$retryCount/$maxAutoRetries] em ${delayMs}ms -> $nextUrl ($reason)")
 
-        // Estilo Netflix/UniTV: Mantém sempre a tela limpa com spinner de carregamento, sem popup bloqueante
-        showBufferingWithDebounce(150L)
+        val statusLabel = if (isAuthLimit) {
+            "AGUARDANDO VAGA NO SERVIDOR ($retryCount/$maxAutoRetries)..."
+        } else {
+            "BUSCANDO ROTA ALTERNATIVA ($retryCount/$maxAutoRetries)..."
+        }
+        showBufferingWithDebounce(100L, statusLabel)
         errorLayout.visibility = View.GONE
 
         retryHandler.removeCallbacksAndMessages(null)
@@ -589,7 +620,7 @@ class PlayerActivity : AppCompatActivity() {
             if (!isFinishing && !isDestroyed) {
                 startStreamInternal(channel, nextUrl)
             }
-        }, 350L)
+        }, delayMs)
     }
 
     private fun startStream(channel: Channel, customUrl: String? = null) {
@@ -742,7 +773,9 @@ class PlayerActivity : AppCompatActivity() {
                 override fun onPlayerError(error: PlaybackException) {
                     cancelStallWatchdog()
                     val activeCh = currentChannel ?: channel
-                    triggerAutoFailover(activeCh, "Erro no player: ${error.errorCodeName}")
+                    val httpCode = (error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode
+                    val detail = if (httpCode != null) "HTTP $httpCode (${error.errorCodeName})" else error.errorCodeName
+                    triggerAutoFailover(activeCh, "Erro no player: $detail")
                 }
             })
         }
@@ -762,19 +795,20 @@ class PlayerActivity : AppCompatActivity() {
         }
         val mediaItem = mediaItemBuilder.build()
 
-        val vodErrorPolicy = androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(6)
+        val errorPolicy = androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(if (isVodMedia) 6 else 4)
 
         val mediaSource = if (targetUrl.contains(".m3u8")) {
             HlsMediaSource.Factory(dataSourceFactory)
-                .setAllowChunklessPreparation(false)
-                .setLoadErrorHandlingPolicy(vodErrorPolicy)
+                .setAllowChunklessPreparation(true)
+                .setLoadErrorHandlingPolicy(errorPolicy)
                 .createMediaSource(mediaItem)
         } else if (isVodMedia) {
             androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(dataSourceFactory, extractorsFactory)
-                .setLoadErrorHandlingPolicy(vodErrorPolicy)
+                .setLoadErrorHandlingPolicy(errorPolicy)
                 .createMediaSource(mediaItem)
         } else {
             DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
+                .setLoadErrorHandlingPolicy(errorPolicy)
                 .createMediaSource(mediaItem)
         }
 

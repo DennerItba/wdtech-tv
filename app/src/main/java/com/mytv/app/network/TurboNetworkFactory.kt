@@ -149,12 +149,12 @@ object TurboNetworkFactory {
         // Pool de conexões otimizado para streaming contínuo sem reabertura de sockets
         val pool = ConnectionPool(32, 5, TimeUnit.MINUTES)
 
-        // Timeouts calibrados (3.5s conexão / 8.0s leitura) para abertura veloz e estabilidade máxima
+        // Timeouts calibrados (10s conexão / 25s leitura) para evitar corte prematuro em horários de pico nos balanceadores
         val clientBuilder = OkHttpClient.Builder()
             .connectionPool(pool)
-            .connectTimeout(3500, TimeUnit.MILLISECONDS)
-            .readTimeout(8000, TimeUnit.MILLISECONDS)
-            .writeTimeout(3500, TimeUnit.MILLISECONDS)
+            .connectTimeout(10_000, TimeUnit.MILLISECONDS)
+            .readTimeout(25_000, TimeUnit.MILLISECONDS)
+            .writeTimeout(10_000, TimeUnit.MILLISECONDS)
             .retryOnConnectionFailure(true)
             .followRedirects(true)
             .followSslRedirects(true)
