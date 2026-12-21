@@ -1,0 +1,10 @@
+{
+  "platform": "samsung-tizen",
+  "appId": "WDTechTV01.WDTECHTV",
+  "versionCode": 200,
+  "versionName": "2.0.0",
+  "releaseNotes": "Existe uma nova atualização",
+  "changelog": "v2.0.0 Cinema Master: Home estilo Netflix com Hero 2026 e Carrosséis, EPG ao vivo + Mini-Guia Lateral transparente, Menu Áudio/Legendas/Qualidade/Tela + Próximo Episódio 10s, Busca Global com Teclado, Multi-Servidor Backup, Modo Kids e Ver Trailer.",
+  "updatedAt": "2026-12-21T21:17:58Z",
+  "wgtSha256": "6df5a2af77b8019f5671294c4605fd5c304b037bba02c6d19503fa61d9c62a71"
+}
