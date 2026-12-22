@@ -1,14 +1,12 @@
 {
   "platform": "samsung-tizen",
   "appId": "WDTechTV01.WDTECHTV",
-  "versionCode": 240,
-  "versionName": "2.4.0",
+  "versionCode": 250,
+  "versionName": "2.5.0",
   "releaseNotes": "Existe uma nova atualização",
-  "changelog": "v2.4.0 Atualizacao 1-Clique SIM/NAO: Aviso automatico com botoes SIM (Atualizar Agora) e NAO (Agora nao), integracao OTA local no PC para atualizar e reiniciar a TV direto pelo controle remoto, alem de toda a engine Anti-Travamento v5 (HLS 60s + buffer 3s/6s).",
-  "updatedAt": "2026-12-22T14:49:34Z",
-  "wgtSha256": "b363f96af9c0bab40a63dc4fd0c07f87cb389d13e61561ea854e101bc0af28fb",
-  "otaBridgeUrls": [
-    "http://192.168.1.11:8787/update",
-    "http://192.168.1.10:8787/update"
-  ]
+  "changelog": "v2.5.0 Cloud OTA 100% GitHub: Agora as atualizacoes sao baixadas diretamente do GitHub pelas proprias TVs Samsung (50 e 75) clicando em SIM no controle remoto — funciona 100% mesmo com seu computador completamente desligado!",
+  "updatedAt": "2026-12-22T14:55:07Z",
+  "wgtSha256": "65d6ef136857503d18b39bf62c8eb413deb5c3562dd32eba88c3be186b22e70a",
+  "otaBundleSha256": "b14fe6e8496d03809045db1dee205cd196d59b2d7f9b55955ddf93edd5106513",
+  "otaBundleUrl": "https://raw.githubusercontent.com/denneritba/wdtech-tv/master/samsung-ota/bundle.json"
 }
