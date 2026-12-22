@@ -1,10 +1,10 @@
 {
   "platform": "samsung-tizen",
   "appId": "WDTechTV01.WDTECHTV",
-  "versionCode": 220,
-  "versionName": "2.2.0",
+  "versionCode": 230,
+  "versionName": "2.3.0",
   "releaseNotes": "Existe uma nova atualização",
-  "changelog": "v2.2.0 Turbo 60fps: Navegacao D-Pad O(1) instantanea (20x mais rapida em TVs Tizen 6.0 como Samsung 50 AU7700), renderizacao progressiva por blocos (48 itens) + lazy-load de capas, remocao de blur/sombras pesadas de GPU, debounce de Hero e pre-aquecimento inteligente.",
-  "updatedAt": "2026-12-22T00:26:32Z",
-  "wgtSha256": "012bd3d7242593ccfc46973b515192a83b1fc6c24b3b80ab0284077189dbdfb1"
+  "changelog": "v2.3.0 Anti-Travamento Master: Roteamento hibrido inteligente (HLS 60s de buffer em canais ao vivo Globo/HBO/Telecine/Discovery + Direto TS em Cine Sky sob demanda), buffer robusto 3s/6s sem cortes, reconexao silenciosa na mesma URL sem ficar buscando alternativas, promocao automatica TS->HLS e isolamento total de CPU/rede na TV 50.",
+  "updatedAt": "2026-12-22T14:34:32Z",
+  "wgtSha256": "8e7baf9e4f3682807b30251bfde8c6f473272b81000ee7bed3a77c44cb9d6f4e"
 }
