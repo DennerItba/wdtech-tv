@@ -1,10 +1,14 @@
 {
   "platform": "samsung-tizen",
   "appId": "WDTechTV01.WDTECHTV",
-  "versionCode": 230,
-  "versionName": "2.3.0",
+  "versionCode": 240,
+  "versionName": "2.4.0",
   "releaseNotes": "Existe uma nova atualização",
-  "changelog": "v2.3.0 Anti-Travamento Master: Roteamento hibrido inteligente (HLS 60s de buffer em canais ao vivo Globo/HBO/Telecine/Discovery + Direto TS em Cine Sky sob demanda), buffer robusto 3s/6s sem cortes, reconexao silenciosa na mesma URL sem ficar buscando alternativas, promocao automatica TS->HLS e isolamento total de CPU/rede na TV 50.",
-  "updatedAt": "2026-12-22T14:34:32Z",
-  "wgtSha256": "8e7baf9e4f3682807b30251bfde8c6f473272b81000ee7bed3a77c44cb9d6f4e"
+  "changelog": "v2.4.0 Atualizacao 1-Clique SIM/NAO: Aviso automatico com botoes SIM (Atualizar Agora) e NAO (Agora nao), integracao OTA local no PC para atualizar e reiniciar a TV direto pelo controle remoto, alem de toda a engine Anti-Travamento v5 (HLS 60s + buffer 3s/6s).",
+  "updatedAt": "2026-12-22T14:49:34Z",
+  "wgtSha256": "b363f96af9c0bab40a63dc4fd0c07f87cb389d13e61561ea854e101bc0af28fb",
+  "otaBridgeUrls": [
+    "http://192.168.1.11:8787/update",
+    "http://192.168.1.10:8787/update"
+  ]
 }
