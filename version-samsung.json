@@ -1,12 +1,12 @@
 {
   "platform": "samsung-tizen",
   "appId": "WDTechTV01.WDTECHTV",
-  "versionCode": 251,
-  "versionName": "2.5.1",
+  "versionCode": 260,
+  "versionName": "2.6.0",
   "releaseNotes": "Existe uma nova atualização",
-  "changelog": "v2.5.1 Cloud OTA Verificada: Indicador ☁️ OTA ativo no menu lateral e confirmacao de atualizacao 100% via GitHub direto pelo controle remoto (sem precisar do PC!).",
-  "updatedAt": "2026-12-22T15:02:40Z",
-  "wgtSha256": "95a9188a42b53838c820c9c6bd11f2ad133754f11daf7e66634229c09525ce70",
-  "otaBundleSha256": "4db8da44475300a0132342e5b5ae61204e26797299c81bd2f76628191bb62bfb",
+  "changelog": "v2.6.0 Universal Tizen 3.0-9.0: CSS e navegacao 100% compativeis com TVs Samsung mais antigas (MU6100 Tizen 3.0) e modernas (AU7700 / DU7700), mantendo Cloud OTA GitHub e motor Anti-Travamento v5.",
+  "updatedAt": "2026-12-22T17:35:13Z",
+  "wgtSha256": "c55367c546e661c93c62bd8327d4ed31944b88c24f07cf7dfbb45820a6225d69",
+  "otaBundleSha256": "530422e53ec7a148652db8e436b7593f7cfd68d061284bdea49f1c5cd1b876c7",
   "otaBundleUrl": "https://raw.githubusercontent.com/denneritba/wdtech-tv/master/samsung-ota/bundle.json"
 }
