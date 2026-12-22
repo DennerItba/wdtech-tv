@@ -1,10 +1,10 @@
 {
   "platform": "samsung-tizen",
   "appId": "WDTechTV01.WDTECHTV",
-  "versionCode": 210,
-  "versionName": "2.1.0",
+  "versionCode": 220,
+  "versionName": "2.2.0",
   "releaseNotes": "Existe uma nova atualização",
-  "changelog": "v2.1.0 EVO-Killer: Engine AVPlay v4 modo direto MPEG-TS com User-Agent IPTV (abre Cine Sky sob demanda e HBO rapido sem bloqueio XHR/403), fallback inteligente 4K->FHD e HBO MAX 01²->1, EPG real nos cards sem jargon tecnico e barra do player redesenhada com Agora/Proximo acima da linha e atalhos abaixo da linha.",
-  "updatedAt": "2026-12-22T00:18:00Z",
-  "wgtSha256": "d633833b17dd8b665ef754c54f451f56681e8de2fe2583d3f2c3aff91345d371"
+  "changelog": "v2.2.0 Turbo 60fps: Navegacao D-Pad O(1) instantanea (20x mais rapida em TVs Tizen 6.0 como Samsung 50 AU7700), renderizacao progressiva por blocos (48 itens) + lazy-load de capas, remocao de blur/sombras pesadas de GPU, debounce de Hero e pre-aquecimento inteligente.",
+  "updatedAt": "2026-12-22T00:26:32Z",
+  "wgtSha256": "012bd3d7242593ccfc46973b515192a83b1fc6c24b3b80ab0284077189dbdfb1"
 }
