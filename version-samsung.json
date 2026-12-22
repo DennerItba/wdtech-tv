@@ -1,12 +1,12 @@
 {
   "platform": "samsung-tizen",
   "appId": "WDTechTV01.WDTECHTV",
-  "versionCode": 261,
-  "versionName": "2.6.1",
+  "versionCode": 270,
+  "versionName": "2.7.0",
   "releaseNotes": "Existe uma nova atualização",
-  "changelog": "v2.6.1 Visual Premium nos Modais: Modal de Sair do Aplicativo, Atualizacao SIM/NAO, Perfil e PIN +18 redesenhados compactos e centralizados no meio da tela com logo WDTECH.",
-  "updatedAt": "2026-12-22T17:58:11Z",
-  "wgtSha256": "9e15bf1060994e991e3019b156c266284060407bbc0eb987d4dee0a2cb699f98",
-  "otaBundleSha256": "a38c2b0263dc180482177841787ac049221674798bc5a1e97ce81c7e5c861cbe",
+  "changelog": "v2.7.0 Blindagem Total Anti-Erro: Motor Duplo (AVPlay Hardware + Resgate automatico hls.js HTML5 para TVs Tizen 3.0-9.0), busca dinamica em todos os 2.652 canais para trocar 4K quebrado por FHD/HD ativo, diagnostico real de 3 telas/404 e caixa de status centralizada perfeita na TV 50 MU6100.",
+  "updatedAt": "2026-12-22T22:29:36Z",
+  "wgtSha256": "475469bc8ae9c0e86e0c3499b863d51909cbea04badcc62dd7cc08e3178069bc",
+  "otaBundleSha256": "1dac889586ee6362e7e614733f6e61bc5925d94107060ae9c8fae38846b7f7d5",
   "otaBundleUrl": "https://raw.githubusercontent.com/denneritba/wdtech-tv/master/samsung-ota/bundle.json"
 }
