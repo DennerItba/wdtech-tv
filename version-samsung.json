@@ -1,12 +1,12 @@
 {
   "platform": "samsung-tizen",
   "appId": "WDTechTV01.WDTECHTV",
-  "versionCode": 280,
-  "versionName": "2.8.0",
+  "versionCode": 290,
+  "versionName": "2.9.0",
   "releaseNotes": "Existe uma nova atualização",
-  "changelog": "v2.8.0 Varredura Completa (100% Canais Limpos): HLS (.m3u8) primeiro em TODAS as TVs (corrige HTTP 503 em Pegadinhas SBT, Globo Brasilia/Norte/Sul, Record e Jogos do Dia), filtro inteligente que oculta as 10 categorias 100% fora do ar no servidor provedor (EUA, Portugal, Espanha, Italia, Bolivia, Africa, Paraguay, Prime Video, Shows e YouTube) com opcao de reativar em Minha Conta!",
-  "updatedAt": "2026-12-23T00:18:47Z",
-  "wgtSha256": "29c53f9d9eab1e918a9901754b75db9b9b40eb29f9be77bc8837cc42160b34a0",
-  "otaBundleSha256": "5ee5a07249d3e782bfa954cd27253fcdb4877fd437c1b9137b8c91829501446d",
+  "changelog": "v2.9.0 Novo Servidor Oficial + Multi-Dominio: Migracao automatica para o novo servidor principal reservacactosprogresso.help com failover automatico entre proxipalmeiraprogresso.help e cdn9.my, usando o formato exato da lista M3U oficial em Canais Ao Vivo, Filmes e Series!",
+  "updatedAt": "2026-12-23T00:48:38Z",
+  "wgtSha256": "13be01e820d3133b1344f6a6aed4d163d3ad5871e0f5b61a986f86c7653a67a6",
+  "otaBundleSha256": "d4288b963247182fbf4e985c70ab96cd214db8dd646bc2fa8dd50a1d56475673",
   "otaBundleUrl": "https://raw.githubusercontent.com/denneritba/wdtech-tv/master/samsung-ota/bundle.json"
 }
