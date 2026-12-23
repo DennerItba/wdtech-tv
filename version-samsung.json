@@ -1,12 +1,12 @@
 {
   "platform": "samsung-tizen",
   "appId": "WDTechTV01.WDTECHTV",
-  "versionCode": 271,
-  "versionName": "2.7.1",
+  "versionCode": 280,
+  "versionName": "2.8.0",
   "releaseNotes": "Existe uma nova atualização",
-  "changelog": "v2.7.1 Auto-Resgate Instantaneo 4K -> Full HD: Quando qualquer canal da categoria CANAIS 4K retornar erro 401/503 no servidor provedor, o app salta imediatamente para o sinal Full HD/HD ativo do mesmo canal (inclusive busca aproximada para Discovery H&H, Globo regionais, Band, ESPN e HBO) sem travar nem mostrar erro!",
-  "updatedAt": "2026-12-22T22:47:18Z",
-  "wgtSha256": "c6161684ada37e36238574118ecc72e191b7a41e52c769244e08c4c236f7f282",
-  "otaBundleSha256": "f4a06e273929425e287729495c4515311c5ba62314916b4614b4ee2c28f49148",
+  "changelog": "v2.8.0 Varredura Completa (100% Canais Limpos): HLS (.m3u8) primeiro em TODAS as TVs (corrige HTTP 503 em Pegadinhas SBT, Globo Brasilia/Norte/Sul, Record e Jogos do Dia), filtro inteligente que oculta as 10 categorias 100% fora do ar no servidor provedor (EUA, Portugal, Espanha, Italia, Bolivia, Africa, Paraguay, Prime Video, Shows e YouTube) com opcao de reativar em Minha Conta!",
+  "updatedAt": "2026-12-23T00:18:47Z",
+  "wgtSha256": "29c53f9d9eab1e918a9901754b75db9b9b40eb29f9be77bc8837cc42160b34a0",
+  "otaBundleSha256": "5ee5a07249d3e782bfa954cd27253fcdb4877fd437c1b9137b8c91829501446d",
   "otaBundleUrl": "https://raw.githubusercontent.com/denneritba/wdtech-tv/master/samsung-ota/bundle.json"
 }
