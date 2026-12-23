@@ -1,12 +1,12 @@
 {
   "platform": "samsung-tizen",
   "appId": "WDTechTV01.WDTECHTV",
-  "versionCode": 293,
-  "versionName": "2.9.3",
+  "versionCode": 294,
+  "versionName": "2.9.4",
   "releaseNotes": "Existe uma nova atualização",
-  "changelog": "v2.9.3 MODO TURBO ZAP (Abertura 3x Mais Rapida em ~2-5s!): Direto MPEG-TS primario (elimina espera de blocos HLS de 10s), buffer inicial AVPlay calibrado em 1s com PREBUFFER_MODE=1000ms, failover ultra-rapido 60ms com auto-aprendizado HLS por canal e adiamento da rede do EPG em 3.5s para 100% do Wi-Fi abrir a imagem instantaneamente!",
-  "updatedAt": "2026-12-23T02:25:35Z",
-  "wgtSha256": "d52738f91aeb2471e83e8ec95e0aa79c9e53d2caea9bc26a0ff27cedc74a7328",
-  "otaBundleSha256": "13659fc7c035256ca21038d021906efa2a7d5c01ca122841b638ec6211fc09b4",
+  "changelog": "v2.9.4 Abertura Animada Cinema de Canais: Substitui o modal estatico por animacao flutuante estilo Apple TV+/Netflix/UniTV com logo do canal pulsando no centro, aneis orbitais neon ciano/violeta contra-rotativos, onda de sinal ao vivo e desaparecimento instantaneo assim que a imagem abre (100% GPU Tizen 3.0 ate 9.0)!",
+  "updatedAt": "2026-12-23T02:36:33Z",
+  "wgtSha256": "6981802037a7009275738053c4b76e465043774a612f3da7600ef67a51c88faf",
+  "otaBundleSha256": "fadec8ebea67182f8e0d4d0e6c6e81ce93871de4a4478fec8aab5d5981bee4a0",
   "otaBundleUrl": "https://raw.githubusercontent.com/denneritba/wdtech-tv/master/samsung-ota/bundle.json"
 }
