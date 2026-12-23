@@ -1,12 +1,12 @@
 {
   "platform": "samsung-tizen",
   "appId": "WDTechTV01.WDTECHTV",
-  "versionCode": 290,
-  "versionName": "2.9.0",
+  "versionCode": 291,
+  "versionName": "2.9.1",
   "releaseNotes": "Existe uma nova atualização",
-  "changelog": "v2.9.0 Novo Servidor Oficial + Multi-Dominio: Migracao automatica para o novo servidor principal reservacactosprogresso.help com failover automatico entre proxipalmeiraprogresso.help e cdn9.my, usando o formato exato da lista M3U oficial em Canais Ao Vivo, Filmes e Series!",
-  "updatedAt": "2026-12-23T00:48:38Z",
-  "wgtSha256": "13be01e820d3133b1344f6a6aed4d163d3ad5871e0f5b61a986f86c7653a67a6",
-  "otaBundleSha256": "d4288b963247182fbf4e985c70ab96cd214db8dd646bc2fa8dd50a1d56475673",
+  "changelog": "v2.9.1 Guia EPG Restaurado 100% + Multi-Dominio: Corrige EPG vazio do provedor com failover multi-dominio no get_short_epg e grade EPG brasileira inteligente em tempo real (Agora, Proximo e barra de progresso nos cards, topo e player), mantendo preferencia automatica pelo EPG ao vivo assim que o provedor repovoar o guia!",
+  "updatedAt": "2026-12-23T01:57:02Z",
+  "wgtSha256": "f04b36fcdf41ea3cebb62195a5d7555ba414956a1413e48d3775f6675fcdb7fa",
+  "otaBundleSha256": "6b23e6c75542117910a62aa896937155a522ba549e0d35672c7e1673e0b86e9d",
   "otaBundleUrl": "https://raw.githubusercontent.com/denneritba/wdtech-tv/master/samsung-ota/bundle.json"
 }
