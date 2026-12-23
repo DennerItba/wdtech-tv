@@ -34,9 +34,16 @@ object XtreamAccountManager {
     private const val KEY_USER = "username"
     private const val KEY_PASS = "password"
 
-    const val DEFAULT_SERVER = "http://cdn9.my:80"
+    const val DEFAULT_SERVER = "http://reservacactosprogresso.help"
+    const val DEFAULT_UPSTREAM = "proxipalmeiraprogresso.help"
     const val DEFAULT_USER = "726hjvc"
     const val DEFAULT_PASS = "693bjjz"
+
+    val FALLBACK_SERVERS = listOf(
+        "http://reservacactosprogresso.help",
+        "http://cdn9.my",
+        "http://proxipalmeiraprogresso.help"
+    )
 
     private fun prefs(context: Context = App.instance) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -45,7 +52,29 @@ object XtreamAccountManager {
         val raw = prefs(context).getString(KEY_SERVER, DEFAULT_SERVER)?.trim().orEmpty()
         if (raw.isEmpty()) return DEFAULT_SERVER
         val withScheme = if (raw.startsWith("http://") || raw.startsWith("https://")) raw else "http://$raw"
-        return withScheme.trimEnd('/')
+        val clean = withScheme.trimEnd('/')
+        // Auto-migra servidor antigo cdn9.my -> novo servidor oficial reservacactosprogresso.help para a conta padrão
+        val user = prefs(context).getString(KEY_USER, DEFAULT_USER)?.trim().orEmpty().ifEmpty { DEFAULT_USER }
+        if (clean.lowercase().contains("cdn9.my") && user == DEFAULT_USER) {
+            prefs(context).edit().putString(KEY_SERVER, DEFAULT_SERVER).apply()
+            return DEFAULT_SERVER
+        }
+        return clean
+    }
+
+    fun getFallbackServers(context: Context = App.instance): List<String> {
+        val primary = getServerBase(context)
+        val user = getUsername(context)
+        if (user != DEFAULT_USER && !primary.lowercase().contains("reservacactos") && !primary.lowercase().contains("cdn9.my")) {
+            return listOf(primary)
+        }
+        val list = mutableListOf(primary)
+        for (srv in FALLBACK_SERVERS) {
+            if (!list.any { it.equals(srv, ignoreCase = true) }) {
+                list.add(srv)
+            }
+        }
+        return list
     }
 
     fun getServerHost(context: Context = App.instance): String {
@@ -88,65 +117,66 @@ object XtreamAccountManager {
     }
 
     suspend fun fetchAccountStatus(context: Context = App.instance): XtreamAccountStatus? = withContext(Dispatchers.IO) {
-        try {
-            val base = getServerBase(context)
-            val user = getUsername(context)
-            val pass = getPassword(context)
-            val url = "$base/player_api.php?username=$user&password=$pass"
+        val user = getUsername(context)
+        val pass = getPassword(context)
+        val client = TurboNetworkFactory.getOkHttpClient(context)
 
-            val client = TurboNetworkFactory.getOkHttpClient(context)
-            val req = Request.Builder()
-                .url(url)
-                .header("User-Agent", "IPTVSmartersPro/3.1.5 VLC/3.0.18")
-                .build()
+        for (base in getFallbackServers(context)) {
+            try {
+                val url = "$base/player_api.php?username=$user&password=$pass"
+                val req = Request.Builder()
+                    .url(url)
+                    .header("User-Agent", "IPTVSmartersPro/3.1.5 VLC/3.0.18")
+                    .build()
 
-            client.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@withContext null
-                val body = resp.body?.string().orEmpty()
-                if (body.isEmpty()) return@withContext null
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use
+                    val body = resp.body?.string().orEmpty()
+                    if (body.isEmpty()) return@use
 
-                val root = JSONObject(body)
-                val ui = root.optJSONObject("user_info") ?: return@withContext null
-                val si = root.optJSONObject("server_info")
+                    val root = JSONObject(body)
+                    val ui = root.optJSONObject("user_info") ?: return@use
+                    val si = root.optJSONObject("server_info")
 
-                val rawStatus = ui.optString("status", "Active")
-                val statusPt = when (rawStatus.lowercase()) {
-                    "active" -> "Ativa ✅"
-                    "expired" -> "Expirada ❌"
-                    "banned" -> "Suspensa ❌"
-                    else -> rawStatus
+                    val rawStatus = ui.optString("status", "Active")
+                    val statusPt = when (rawStatus.lowercase()) {
+                        "active" -> "Ativa ✅"
+                        "expired" -> "Expirada ❌"
+                        "banned" -> "Suspensa ❌"
+                        else -> rawStatus
+                    }
+
+                    val expEpochStr = ui.optString("exp_date", "")
+                    val expFormatted = try {
+                        val sec = expEpochStr.toLongOrNull()
+                        if (sec != null && sec > 0) {
+                            val sdf = SimpleDateFormat("dd/MM/yyyy", Locale("pt", "BR")).apply {
+                                timeZone = TimeZone.getTimeZone("America/Sao_Paulo")
+                            }
+                            sdf.format(Date(sec * 1000L))
+                        } else "Ilimitada"
+                    } catch (_: Exception) {
+                        "Ativa"
+                    }
+
+                    val activeCons = ui.optString("active_cons", "0")
+                    val maxCons = ui.optString("max_connections", "1")
+                    val upstream = si?.optString("url", "")?.trim().orEmpty().ifEmpty { DEFAULT_UPSTREAM }
+
+                    return@withContext XtreamAccountStatus(
+                        status = statusPt,
+                        expirationFormatted = expFormatted,
+                        activeConnections = activeCons,
+                        maxConnections = maxCons,
+                        upstreamHost = upstream,
+                        serverBase = base,
+                        username = user
+                    )
                 }
-
-                val expEpochStr = ui.optString("exp_date", "")
-                val expFormatted = try {
-                    val sec = expEpochStr.toLongOrNull()
-                    if (sec != null && sec > 0) {
-                        val sdf = SimpleDateFormat("dd/MM/yyyy", Locale("pt", "BR")).apply {
-                            timeZone = TimeZone.getTimeZone("America/Sao_Paulo")
-                        }
-                        sdf.format(Date(sec * 1000L))
-                    } else "Ilimitada"
-                } catch (_: Exception) {
-                    "Ativa"
-                }
-
-                val activeCons = ui.optString("active_cons", "0")
-                val maxCons = ui.optString("max_connections", "1")
-                val upstream = si?.optString("url", "")?.trim().orEmpty().ifEmpty { getServerHost(context) }
-
-                XtreamAccountStatus(
-                    status = statusPt,
-                    expirationFormatted = expFormatted,
-                    activeConnections = activeCons,
-                    maxConnections = maxCons,
-                    upstreamHost = upstream,
-                    serverBase = base,
-                    username = user
-                )
+            } catch (t: Throwable) {
+                Log.w(TAG, "Falha ao consultar status da conta em $base: ${t.message}")
             }
-        } catch (t: Throwable) {
-            Log.w(TAG, "Falha ao consultar status da conta: ${t.message}")
-            null
         }
+        null
     }
 }

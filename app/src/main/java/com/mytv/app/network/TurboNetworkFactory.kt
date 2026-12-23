@@ -30,13 +30,17 @@ object TurboNetworkFactory {
     // Resolvedor Turbo com IP Pinning instantâneo (0ms) e Fallback nos 4 DNS STB Oficiais
     class TurboStbDns(private val fallbackDns: Dns) : Dns {
         private val staticHosts: Map<String, List<InetAddress>> = mapOf(
-            "cdn9.my" to listOf(
-                InetAddress.getByName("104.21.67.27"),
-                InetAddress.getByName("172.67.211.148")
+            "reservacactosprogresso.help" to listOf(
+                InetAddress.getByName("104.21.51.65"),
+                InetAddress.getByName("172.67.223.152")
             ),
             "proxipalmeiraprogresso.help" to listOf(
                 InetAddress.getByName("104.21.25.122"),
                 InetAddress.getByName("172.67.134.56")
+            ),
+            "cdn9.my" to listOf(
+                InetAddress.getByName("104.21.67.27"),
+                InetAddress.getByName("172.67.211.148")
             )
         )
 

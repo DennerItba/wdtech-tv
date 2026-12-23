@@ -9,7 +9,8 @@ import java.util.TimeZone
 
 object PlaybackRepository {
 
-    private const val PLAYBACK_SERVER_BASE = "http://cdn9.my:80/live/726hjvc/693bjjz/"
+    private val playbackServerBase: String
+        get() = "${XtreamAccountManager.getServerBase()}/live/${XtreamAccountManager.getUsername()}/${XtreamAccountManager.getPassword()}/"
     private val timeZone = TimeZone.getTimeZone("America/Sao_Paulo")
 
     // Mapeamento dos 72 canais que possuem arquivo de 7 dias na nuvem
@@ -92,7 +93,7 @@ object PlaybackRepository {
     fun getPlaybackUrl(channel: Channel, offsetSeconds: Long): String {
         val streamId = channel.playbackStreamId ?: PLAYBACK_STREAM_MAP[channel.id] ?: return channel.streamUrl
         val clampedOffset = offsetSeconds.coerceAtLeast(60).coerceAtMost(7 * 24 * 3600)
-        return "${PLAYBACK_SERVER_BASE}${streamId}.m3u8?timeshift=${clampedOffset}"
+        return "${playbackServerBase}${streamId}.m3u8?timeshift=${clampedOffset}"
     }
 
     fun getProgramPlaybackUrl(channel: Channel, program: EpgProgram): String {

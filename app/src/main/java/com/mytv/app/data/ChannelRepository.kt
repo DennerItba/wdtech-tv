@@ -25,7 +25,7 @@ object ChannelRepository {
     private const val LIVE_CACHE_FILE = "live_channels_cache.json"
 
     @Volatile
-    private var activeServerHost: String = "maincoqueiroprogresso.help"
+    private var activeServerHost: String = XtreamAccountManager.DEFAULT_UPSTREAM
 
     @Volatile
     private var cachedCategories: List<ChannelCategory>? = null
@@ -103,7 +103,15 @@ object ChannelRepository {
                 val number = chObj.optString("number")
                 val title = chObj.optString("title")
                 val category = chObj.optString("category")
-                val streamUrl = chObj.optString("streamUrl")
+                val rawStreamUrl = chObj.optString("streamUrl")
+                val streamUrl = if (!XtreamAccountManager.isCustomAccount() && rawStreamUrl.contains("cdn9.my")) {
+                    rawStreamUrl
+                        .replace("http://cdn9.my:80/", "$SERVER_BASE/")
+                        .replace("http://cdn9.my/", "$SERVER_BASE/")
+                        .replace(".ts", ".m3u8")
+                } else {
+                    rawStreamUrl
+                }
                 val logoUrl = chObj.optString("logoUrl").takeIf { it.isNotEmpty() }
                 val quality = chObj.optString("quality", "HD")
 
@@ -113,6 +121,9 @@ object ChannelRepository {
                     for (k in 0 until backupsArray.length()) {
                         backups.add(backupsArray.getString(k))
                     }
+                }
+                if (rawStreamUrl.isNotEmpty() && rawStreamUrl != streamUrl && !backups.contains(rawStreamUrl)) {
+                    backups.add(rawStreamUrl)
                 }
 
                 channelsList.add(
@@ -256,14 +267,13 @@ object ChannelRepository {
                 val num = String.format("%02d", chList.size + 1)
                 val chId = if (meta.id == "cat_jogos_dia") "ch_jogos_$sid" else "ch_$sid"
 
-                val streamUrl = "$SERVER_BASE/live/$USERNAME/$PASSWORD/$sid.ts"
-                val baseHost = XtreamAccountManager.getServerHost()
+                val streamUrl = "$SERVER_BASE/live/$USERNAME/$PASSWORD/$sid.m3u8"
                 val backups = mutableListOf(
-                    "http://$upstream:80/live/$USERNAME/$PASSWORD/$sid.ts",
-                    "$SERVER_BASE/live/$USERNAME/$PASSWORD/$sid.m3u8",
-                    "http://$upstream:80/live/$USERNAME/$PASSWORD/$sid.m3u8",
-                    "$SERVER_BASE/$USERNAME/$PASSWORD/$sid.ts",
-                    "http://$baseHost/$USERNAME/$PASSWORD/$sid"
+                    "http://$upstream/$USERNAME/$PASSWORD/$sid.m3u8",
+                    "$SERVER_BASE/live/$USERNAME/$PASSWORD/$sid.ts",
+                    "http://$upstream/$USERNAME/$PASSWORD/$sid.ts",
+                    "http://cdn9.my/live/$USERNAME/$PASSWORD/$sid.m3u8",
+                    "http://cdn9.my/live/$USERNAME/$PASSWORD/$sid.ts"
                 ).distinct()
 
                 chList.add(
@@ -516,14 +526,15 @@ object ChannelRepository {
                         number = "${i + 1}",
                         title = name,
                         category = "🏆 Jogos do Dia (Ao Vivo)",
-                        streamUrl = "$SERVER_BASE/live/$USERNAME/$PASSWORD/$sid.ts",
+                        streamUrl = "$SERVER_BASE/live/$USERNAME/$PASSWORD/$sid.m3u8",
                         logoUrl = icon.takeIf { it.isNotEmpty() },
                         quality = "FHD",
                         backupUrls = listOf(
-                            "http://$activeServerHost:80/live/$USERNAME/$PASSWORD/$sid.ts",
-                            "$SERVER_BASE/$USERNAME/$PASSWORD/$sid.ts",
-                            "$SERVER_BASE/$USERNAME/$PASSWORD/$sid.m3u8",
-                            "http://cdn9.my/$USERNAME/$PASSWORD/$sid"
+                            "http://$activeServerHost/$USERNAME/$PASSWORD/$sid.m3u8",
+                            "$SERVER_BASE/live/$USERNAME/$PASSWORD/$sid.ts",
+                            "http://$activeServerHost/$USERNAME/$PASSWORD/$sid.ts",
+                            "http://cdn9.my/live/$USERNAME/$PASSWORD/$sid.m3u8",
+                            "http://cdn9.my/live/$USERNAME/$PASSWORD/$sid.ts"
                         )
                     )
                 )
@@ -535,19 +546,31 @@ object ChannelRepository {
     }
 
     private fun httpGet(urlStr: String): String? {
-        return try {
-            val client = com.mytv.app.network.TurboNetworkFactory.getVodOkHttpClient(App.instance)
-            val request = okhttp3.Request.Builder()
-                .url(urlStr)
-                .header("User-Agent", "IPTVSmartersPro/3.1.5 VLC/3.0.18")
-                .build()
-            client.newCall(request).execute().use { resp ->
-                if (resp.isSuccessful) resp.body?.string() else null
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "httpGet falhou ($urlStr): ${e.message}")
-            null
+        val client = com.mytv.app.network.TurboNetworkFactory.getVodOkHttpClient(App.instance)
+        val primaryBase = SERVER_BASE
+        val candidates = if (urlStr.startsWith(primaryBase)) {
+            val suffix = urlStr.removePrefix(primaryBase)
+            XtreamAccountManager.getFallbackServers().map { it.trimEnd('/') + suffix }
+        } else {
+            listOf(urlStr)
         }
+        for (candidate in candidates) {
+            try {
+                val request = okhttp3.Request.Builder()
+                    .url(candidate)
+                    .header("User-Agent", "IPTVSmartersPro/3.1.5 VLC/3.0.18")
+                    .build()
+                client.newCall(request).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        val body = resp.body?.string()
+                        if (!body.isNullOrEmpty()) return body
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "httpGet falhou ($candidate): ${e.message}")
+            }
+        }
+        return null
     }
 
     private fun getFallbackCategories(): List<ChannelCategory> {
@@ -562,9 +585,13 @@ object ChannelRepository {
                         number = "01",
                         title = "AGRO BRASIL HD",
                         category = "📺 Canais Abertos",
-                        streamUrl = "http://cdn9.my:80/live/726hjvc/693bjjz/24351656.ts",
+                        streamUrl = "$SERVER_BASE/live/$USERNAME/$PASSWORD/24351656.m3u8",
                         quality = "HD",
-                        backupUrls = listOf("http://cdn9.my/726hjvc/693bjjz/24351656", "http://cdn9.my:80/live/726hjvc/693bjjz/24351656.m3u8")
+                        backupUrls = listOf(
+                            "http://$activeServerHost/$USERNAME/$PASSWORD/24351656.m3u8",
+                            "$SERVER_BASE/live/$USERNAME/$PASSWORD/24351656.ts",
+                            "http://cdn9.my/live/$USERNAME/$PASSWORD/24351656.m3u8"
+                        )
                     )
                 )
             )

@@ -740,25 +740,37 @@ object VodRepository {
     }
 
     private fun httpGet(urlStr: String, readTimeoutSec: Long = 15): String? {
-        return try {
-            val baseClient = TurboNetworkFactory.getOkHttpClient(App.instance)
-            val client = if (readTimeoutSec > 8) {
-                baseClient.newBuilder()
-                    .readTimeout(readTimeoutSec, TimeUnit.SECONDS)
-                    .build()
-            } else {
-                baseClient
-            }
-            val request = Request.Builder()
-                .url(urlStr)
-                .header("User-Agent", "IPTVSmartersPro/3.1.5 VLC/3.0.18")
+        val baseClient = TurboNetworkFactory.getOkHttpClient(App.instance)
+        val client = if (readTimeoutSec > 8) {
+            baseClient.newBuilder()
+                .readTimeout(readTimeoutSec, TimeUnit.SECONDS)
                 .build()
-            client.newCall(request).execute().use { resp ->
-                if (resp.isSuccessful) resp.body?.string() else null
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "httpGet falhou: ${e.message}")
-            null
+        } else {
+            baseClient
         }
+        val primaryBase = SERVER_BASE
+        val candidates = if (urlStr.startsWith(primaryBase)) {
+            val suffix = urlStr.removePrefix(primaryBase)
+            XtreamAccountManager.getFallbackServers().map { it.trimEnd('/') + suffix }
+        } else {
+            listOf(urlStr)
+        }
+        for (candidate in candidates) {
+            try {
+                val request = Request.Builder()
+                    .url(candidate)
+                    .header("User-Agent", "IPTVSmartersPro/3.1.5 VLC/3.0.18")
+                    .build()
+                client.newCall(request).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        val body = resp.body?.string()
+                        if (!body.isNullOrEmpty()) return body
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "httpGet falhou ($candidate): ${e.message}")
+            }
+        }
+        return null
     }
 }

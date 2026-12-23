@@ -1723,7 +1723,7 @@ class MainActivity : AppCompatActivity() {
                 subtitle = "Medir latência e velocidade com o servidor CDN",
                 iconRes = R.drawable.ic_wifi_tv,
                 badgeText = "TESTAR",
-                description = "Mede a resposta e estabilidade da sua conexão com o servidor de transmissão WDTECH TV (cdn9.my:80). Pressione para medir a latência em tempo real.",
+                description = "Mede a resposta e estabilidade da sua conexão com o servidor oficial WDTECH TV (reservacactosprogresso.help). Pressione para medir a latência em tempo real.",
                 actionButtonText = "Testar Ping com o Servidor (OK)"
             ),
             SettingItem(
@@ -1804,7 +1804,7 @@ class MainActivity : AppCompatActivity() {
                         val ping = result.second
                         val quality = if (ping < 60) "Excelente" else if (ping < 120) "Boa" else "Instável"
                         txtSettingPreviewBadge.text = "${ping}ms • $quality"
-                        txtSettingPreviewDesc.text = "Servidor CDN WDTECH TV (cdn9.my:80) online!\n\n• Latência: ${ping}ms ($quality)\n• Status: Online e Transmitindo\n• Conexão pronta para alta definição."
+                        txtSettingPreviewDesc.text = "Servidor Oficial WDTECH TV (${com.mytv.app.data.XtreamAccountManager.getServerHost()}) online!\n\n• Latência: ${ping}ms ($quality)\n• Status: Online e Transmitindo\n• Conexão pronta para alta definição."
                         Toast.makeText(this@MainActivity, "Ping com Servidor: ${ping}ms ($quality)", Toast.LENGTH_LONG).show()
                     } else {
                         txtSettingPreviewBadge.text = "FALHA"
@@ -2623,7 +2623,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        val edtServer = makeInput("Servidor (ex: http://cdn9.my:80)", com.mytv.app.data.XtreamAccountManager.getServerBase(ctx))
+        val edtServer = makeInput("Servidor (ex: http://reservacactosprogresso.help)", com.mytv.app.data.XtreamAccountManager.getServerBase(ctx))
         val edtUser = makeInput("Usuário", com.mytv.app.data.XtreamAccountManager.getUsername(ctx))
         val edtPass = makeInput("Senha", com.mytv.app.data.XtreamAccountManager.getPassword(ctx), isPassword = true)
 

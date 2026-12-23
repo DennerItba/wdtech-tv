@@ -157,7 +157,10 @@ object AppSettings {
     }
 
     suspend fun testConnectionLatency(): Pair<Boolean, Long> = withContext(Dispatchers.IO) {
-        val testUrl = "http://cdn9.my:80/player_api.php?username=726hjvc&password=693bjjz"
+        val base = com.mytv.app.data.XtreamAccountManager.getServerBase()
+        val user = com.mytv.app.data.XtreamAccountManager.getUsername()
+        val pass = com.mytv.app.data.XtreamAccountManager.getPassword()
+        val testUrl = "$base/player_api.php?username=$user&password=$pass"
         val start = System.currentTimeMillis()
         try {
             val url = URL(testUrl)
@@ -181,6 +184,7 @@ object AppSettings {
         val brand = Build.BRAND
         val androidVer = Build.VERSION.RELEASE
         val sdk = Build.VERSION.SDK_INT
-        return "Dispositivo: $brand $model • Android $androidVer (API $sdk)\nServidor CDN: cdn9.my (Porta 80) • Status: Ativo"
+        val host = com.mytv.app.data.XtreamAccountManager.getServerHost()
+        return "Dispositivo: $brand $model • Android $androidVer (API $sdk)\nServidor Oficial: $host (Multi-Domínio) • Status: Ativo"
     }
 }
