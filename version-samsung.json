@@ -1,12 +1,12 @@
 {
   "platform": "samsung-tizen",
   "appId": "WDTechTV01.WDTECHTV",
-  "versionCode": 291,
-  "versionName": "2.9.1",
+  "versionCode": 292,
+  "versionName": "2.9.2",
   "releaseNotes": "Existe uma nova atualização",
-  "changelog": "v2.9.1 Guia EPG Restaurado 100% + Multi-Dominio: Corrige EPG vazio do provedor com failover multi-dominio no get_short_epg e grade EPG brasileira inteligente em tempo real (Agora, Proximo e barra de progresso nos cards, topo e player), mantendo preferencia automatica pelo EPG ao vivo assim que o provedor repovoar o guia!",
-  "updatedAt": "2026-12-23T01:57:02Z",
-  "wgtSha256": "f04b36fcdf41ea3cebb62195a5d7555ba414956a1413e48d3775f6675fcdb7fa",
-  "otaBundleSha256": "6b23e6c75542117910a62aa896937155a522ba549e0d35672c7e1673e0b86e9d",
+  "changelog": "v2.9.2 Navegacao Cinema Zero-Pulo: Elimina 100% o movimento sobe-e-desce nos botoes de canais (rolagem deterministica + banner EPG altura fixa), corrige retorno exato do player e modais sem perder foco, destrava temporadas/episodios de series, busca global (Canais -> Filmes -> Series) e compatibilidade total Tizen 3.0 ate 9.0!",
+  "updatedAt": "2026-12-23T02:11:52Z",
+  "wgtSha256": "64840ffa526366e090500f09af3b9bfc890bec92b04902668fd8c9cbe17f375c",
+  "otaBundleSha256": "bcdef1d1410746818dbd5b0c3aed137ec26fd918ff2eff3f5db2b01f5ca1cb37",
   "otaBundleUrl": "https://raw.githubusercontent.com/denneritba/wdtech-tv/master/samsung-ota/bundle.json"
 }
