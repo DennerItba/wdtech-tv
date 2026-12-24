@@ -1,12 +1,12 @@
 {
   "platform": "samsung-tizen",
   "appId": "WDTechTV01.WDTECHTV",
-  "versionCode": 295,
-  "versionName": "2.9.5",
+  "versionCode": 296,
+  "versionName": "2.9.6",
   "releaseNotes": "Existe uma nova atualização",
-  "changelog": "v2.9.5 Correcao Definitiva Tela Preta Tizen 3.0 (MU6100) + Guardiao Anti-Tela-Preta: Detecta automaticamente Tizen 3.0/4.0 via systeminfo (usa HLS .m3u8 primario sem PREBUFFER_MODE e libera transparencia em html+body), adiciona guardiao de quadro real de 6.5s e mantem Turbo Zap (2-5s) nas TVs Tizen 5.0 a 9.0!",
-  "updatedAt": "2026-12-23T19:11:02Z",
-  "wgtSha256": "b66ab9e15895cd5528f7ca2e98dfe8a71a43fd474643c129745466117a377e9a",
-  "otaBundleSha256": "e7e4eb235481c5315a0161d6016d382e0106a9ba4f21b380925be4a2e3f6dd29",
+  "changelog": "v2.9.6 Sinopses & Ficha Tecnica 100% Corrigidas (Filmes e Series): Failover multi-dominio em get_vod_info/get_series_info, leitura de release_date/actors/duration_secs, enriquecimento automatico PT-BR via Wikipedia para filmes 4K/Lancamentos sem plot no servidor, sinopse ao vivo no Hero Banner estilo Netflix e fim definitivo da mensagem travada 'Buscando sinopse oficial'!",
+  "updatedAt": "2026-12-24T22:32:50Z",
+  "wgtSha256": "7d991abf382708f331f127de553393e9938175b52bdaced56ce8c9b862972492",
+  "otaBundleSha256": "ea9ce0eb0ea7e7f7f23b8b878728a7ea780ed5591d8d79945d66874b589f867c",
   "otaBundleUrl": "https://raw.githubusercontent.com/denneritba/wdtech-tv/master/samsung-ota/bundle.json"
 }
