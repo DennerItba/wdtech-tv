@@ -1,12 +1,12 @@
 {
   "platform": "samsung-tizen",
   "appId": "WDTechTV01.WDTECHTV",
-  "versionCode": 296,
-  "versionName": "2.9.6",
+  "versionCode": 297,
+  "versionName": "2.9.7",
   "releaseNotes": "Existe uma nova atualização",
-  "changelog": "v2.9.6 Sinopses & Ficha Tecnica 100% Corrigidas (Filmes e Series): Failover multi-dominio em get_vod_info/get_series_info, leitura de release_date/actors/duration_secs, enriquecimento automatico PT-BR via Wikipedia para filmes 4K/Lancamentos sem plot no servidor, sinopse ao vivo no Hero Banner estilo Netflix e fim definitivo da mensagem travada 'Buscando sinopse oficial'!",
-  "updatedAt": "2026-12-24T22:32:50Z",
-  "wgtSha256": "7d991abf382708f331f127de553393e9938175b52bdaced56ce8c9b862972492",
-  "otaBundleSha256": "ea9ce0eb0ea7e7f7f23b8b878728a7ea780ed5591d8d79945d66874b589f867c",
+  "changelog": "v2.9.7 Sinopses Reais PT-BR (JustWatch Brasil) + Catalogo de Filmes Ultra-Rapido: Sinopse oficial, elenco, direcao, ano, duracao e nota em portugues ate para Filmes 4K e Lancamentos sem descricao no servidor (sem texto generico), abertura instantanea de categorias com cache em disco, pre-carregamento inteligente de Lancamentos 2026/Lancamentos/UHD 4K e renderizacao 60% mais rapida!",
+  "updatedAt": "2026-12-24T22:54:00Z",
+  "wgtSha256": "4c9099bdf9e2297e431bbdedafda2ecec0959fcdaf59f96ff06ba62aefc36807",
+  "otaBundleSha256": "2d55966192f3e728b580c406c2fac281172e8202c6865f78bde77830443512af",
   "otaBundleUrl": "https://raw.githubusercontent.com/denneritba/wdtech-tv/master/samsung-ota/bundle.json"
 }
