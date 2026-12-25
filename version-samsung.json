@@ -1,12 +1,12 @@
 {
   "platform": "samsung-tizen",
   "appId": "WDTechTV01.WDTECHTV",
-  "versionCode": 298,
-  "versionName": "2.9.8",
+  "versionCode": 299,
+  "versionName": "2.9.9",
   "releaseNotes": "Existe uma nova atualização",
-  "changelog": "v2.9.8 Correcao Definitiva CINE SKY (01-10) & Canais 24H/PPV: Pre-resolucao automatica de redirecionamento 302 em .m3u8 (resolve segmentos relativos /hls/ no Samsung AVPlay Tizen 3.0-9.0), watchdog inteligente de 18s para canais com blocos longos de 10-17s (fim do loop de troca de rotas) e bloqueio de mistura entre canais numerados (Cine Sky 01 != Cine Sky 02)!",
-  "updatedAt": "2026-12-25T15:29:15Z",
-  "wgtSha256": "12addc46347654ed79bd115c14dbf15e64366c044ee8179425fcbad6b03f8189",
-  "otaBundleSha256": "c6a7a0fd556dc1892fea006c890c1dd3c092cc2ef5e246c2ba5982da6108e0ae",
+  "changelog": "v2.9.9 Correcao Definitiva Tela Preta em TVs Samsung Tizen 5.0 (RU7100) & Tizen 3.0-4.0: Modo 100% HLS (.m3u8) com pre-resolucao de 302 e ZERO rotas .ts diretas em Tizen 2.4-5.x (elimina crash do decodificador AVPlay na linha 2019 RU7100!), mantendo Turbo Zap nas Tizen 6-9!",
+  "updatedAt": "2026-12-25T18:38:58Z",
+  "wgtSha256": "04bed4a9f39827cd3e6f136ba26d2c309452812f771b11b9c5034e3384064d83",
+  "otaBundleSha256": "1be98c924ea34588528ad1b16aa87547ecee3362868de9c6b27f7ec254d81159",
   "otaBundleUrl": "https://raw.githubusercontent.com/denneritba/wdtech-tv/master/samsung-ota/bundle.json"
 }
