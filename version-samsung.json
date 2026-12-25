@@ -1,12 +1,12 @@
 {
   "platform": "samsung-tizen",
   "appId": "WDTechTV01.WDTECHTV",
-  "versionCode": 297,
-  "versionName": "2.9.7",
+  "versionCode": 298,
+  "versionName": "2.9.8",
   "releaseNotes": "Existe uma nova atualização",
-  "changelog": "v2.9.7 Sinopses Reais PT-BR (JustWatch Brasil) + Catalogo de Filmes Ultra-Rapido: Sinopse oficial, elenco, direcao, ano, duracao e nota em portugues ate para Filmes 4K e Lancamentos sem descricao no servidor (sem texto generico), abertura instantanea de categorias com cache em disco, pre-carregamento inteligente de Lancamentos 2026/Lancamentos/UHD 4K e renderizacao 60% mais rapida!",
-  "updatedAt": "2026-12-24T22:54:00Z",
-  "wgtSha256": "4c9099bdf9e2297e431bbdedafda2ecec0959fcdaf59f96ff06ba62aefc36807",
-  "otaBundleSha256": "2d55966192f3e728b580c406c2fac281172e8202c6865f78bde77830443512af",
+  "changelog": "v2.9.8 Correcao Definitiva CINE SKY (01-10) & Canais 24H/PPV: Pre-resolucao automatica de redirecionamento 302 em .m3u8 (resolve segmentos relativos /hls/ no Samsung AVPlay Tizen 3.0-9.0), watchdog inteligente de 18s para canais com blocos longos de 10-17s (fim do loop de troca de rotas) e bloqueio de mistura entre canais numerados (Cine Sky 01 != Cine Sky 02)!",
+  "updatedAt": "2026-12-25T15:29:15Z",
+  "wgtSha256": "12addc46347654ed79bd115c14dbf15e64366c044ee8179425fcbad6b03f8189",
+  "otaBundleSha256": "c6a7a0fd556dc1892fea006c890c1dd3c092cc2ef5e246c2ba5982da6108e0ae",
   "otaBundleUrl": "https://raw.githubusercontent.com/denneritba/wdtech-tv/master/samsung-ota/bundle.json"
 }
