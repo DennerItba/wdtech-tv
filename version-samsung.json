@@ -1,12 +1,12 @@
 {
   "platform": "samsung-tizen",
   "appId": "WDTechTV01.WDTECHTV",
-  "versionCode": 299,
-  "versionName": "2.9.9",
+  "versionCode": 300,
+  "versionName": "2.9.10",
   "releaseNotes": "Existe uma nova atualização",
-  "changelog": "v2.9.9 Correcao Definitiva Tela Preta em TVs Samsung Tizen 5.0 (RU7100) & Tizen 3.0-4.0: Modo 100% HLS (.m3u8) com pre-resolucao de 302 e ZERO rotas .ts diretas em Tizen 2.4-5.x (elimina crash do decodificador AVPlay na linha 2019 RU7100!), mantendo Turbo Zap nas Tizen 6-9!",
-  "updatedAt": "2026-12-25T18:38:58Z",
-  "wgtSha256": "04bed4a9f39827cd3e6f136ba26d2c309452812f771b11b9c5034e3384064d83",
-  "otaBundleSha256": "1be98c924ea34588528ad1b16aa87547ecee3362868de9c6b27f7ec254d81159",
+  "changelog": "v2.9.10 Abertura Turbo Universal (Canais, Filmes e Series): Pre-resolucao instantanea de redirecionamentos 302 no HEADERS_RECEIVED (0 bytes baixados, resolve 2 saltos 302 em Filmes/Series e acelera HLS em TVs Tizen 3.0-5.0), servidor upstream direto prioritario, buffer inicial reduzido para 1s e troca rapida de rotas mortas (fim das esperas de 17s)!",
+  "updatedAt": "2026-12-25T18:54:51Z",
+  "wgtSha256": "db503336980332ed5cd23b3598826ad435652440779a503a3bd92e62e20c0386",
+  "otaBundleSha256": "c02c11f536ac03b13f56f644a120471d22a1a2882773ba1da6b837274713ed41",
   "otaBundleUrl": "https://raw.githubusercontent.com/denneritba/wdtech-tv/master/samsung-ota/bundle.json"
 }
