@@ -548,15 +548,19 @@
 
 <script>
   const DEFAULT_CFG = {
-    server: "https://cdn9.my",
-    streamHttp: "http://cdn9.my:80",
-    user: "726hjvc",
-    pass: "693bjjz"
+    server: "http://reservacactosprogresso.help",
+    streamHttp: "http://reservacactosprogresso.help",
+    user: "942jgd",
+    pass: "224fkj"
   };
 
   function getCfg() {
     try {
       const saved = JSON.parse(localStorage.getItem("wdtech_web_cfg") || "null");
+      if (saved && saved.user === "726hjvc") {
+        localStorage.setItem("wdtech_web_cfg", JSON.stringify(DEFAULT_CFG));
+        return { ...DEFAULT_CFG };
+      }
       return saved && saved.user ? saved : { ...DEFAULT_CFG };
     } catch { return { ...DEFAULT_CFG }; }
   }
