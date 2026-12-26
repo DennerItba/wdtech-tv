@@ -1,12 +1,12 @@
 {
   "platform": "samsung-tizen",
   "appId": "WDTechTV01.WDTECHTV",
-  "versionCode": 300,
-  "versionName": "2.9.10",
+  "versionCode": 301,
+  "versionName": "3.0.0",
   "releaseNotes": "Existe uma nova atualização",
-  "changelog": "v2.9.10 Abertura Turbo Universal (Canais, Filmes e Series): Pre-resolucao instantanea de redirecionamentos 302 no HEADERS_RECEIVED (0 bytes baixados, resolve 2 saltos 302 em Filmes/Series e acelera HLS em TVs Tizen 3.0-5.0), servidor upstream direto prioritario, buffer inicial reduzido para 1s e troca rapida de rotas mortas (fim das esperas de 17s)!",
-  "updatedAt": "2026-12-25T18:54:51Z",
-  "wgtSha256": "db503336980332ed5cd23b3598826ad435652440779a503a3bd92e62e20c0386",
-  "otaBundleSha256": "c02c11f536ac03b13f56f644a120471d22a1a2882773ba1da6b837274713ed41",
+  "changelog": "v3.0.0 Paleta de Cores Personalizavel + Menu Administrativo Protegido por PIN: 8 temas cinematograficos (Azul WDTECH, Vermelho Cinema, Verde Esmeralda, Dourado VIP, Roxo Neon, Rosa Magenta, Azul Safira e Grafite Apple TV) com pre-visualizacao ao vivo, novo icone de catraca 'Administrativo' unificando Perfil/Atualizar Lista/Atualizacoes e bloqueio completo dos dados do servidor e lista por PIN Administrativo personalizavel!",
+  "updatedAt": "2026-12-26T00:07:10Z",
+  "wgtSha256": "0ed85ca7a13dd9db7ffa72e8253c0d92ff909af9dd9e2083dbb889d43f1e6db0",
+  "otaBundleSha256": "009ea8e30f71c7af68a1b8ffcf366b46b269f95af0e757d356bd5f9cb3201abd",
   "otaBundleUrl": "https://raw.githubusercontent.com/denneritba/wdtech-tv/master/samsung-ota/bundle.json"
 }
