@@ -1,12 +1,12 @@
 {
   "platform": "samsung-tizen",
   "appId": "WDTechTV01.WDTECHTV",
-  "versionCode": 303,
-  "versionName": "3.0.2",
+  "versionCode": 310,
+  "versionName": "3.1.0",
   "releaseNotes": "Existe uma nova atualização",
-  "changelog": "v3.0.2 Atualizacao Automatica da Lista Oficial (Validade ate 23/01/2027 - 3 Telas): Migracao automatica do acesso anterior expirado (HTTP 404) para o novo acesso ativo em reservacactosprogresso.help / terrabrasilaquarela.boats sem precisar digitar nada na TV!",
-  "updatedAt": "2026-12-26T13:53:26Z",
-  "wgtSha256": "5b5c8abc3715d55a3d29ee65f5eea0329e89645c712a60acbbcc59da2197c088",
-  "otaBundleSha256": "a4abd715c417ab4d271c95f297d5b40a427aaf97a91bfaa6d0552e7b15efe9dd",
+  "changelog": "v3.1.0 Novo Layout 3 Colunas TV Ao Vivo com Mini-Tela Ao Vivo (PiP 0ms por Hardware): Categorias numeradas com contador de canais e fixacao no topo (botao Amarelo), lista vertical ultra-rapida de 1 coluna, Mini-Tela Ao Vivo no canto direito (1o OK pre-visualiza, 2o OK expande para Tela Cheia em 0ms sem reconectar e VOLTAR encolhe de volta mantendo o canal tocando!), EPG rico abaixo do video e opcao de alternar layout no Administrativo!",
+  "updatedAt": "2026-12-26T14:32:00Z",
+  "wgtSha256": "f25a25f075910e5f31a5561fa49a59949bdc47193db3039cf25d5be969ba0730",
+  "otaBundleSha256": "eee986140fc681524d4f112d89624e7bb59dc2f29dc30c0eca42b7581002080b",
   "otaBundleUrl": "https://raw.githubusercontent.com/denneritba/wdtech-tv/master/samsung-ota/bundle.json"
 }
