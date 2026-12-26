@@ -1,12 +1,12 @@
 {
   "platform": "samsung-tizen",
   "appId": "WDTechTV01.WDTECHTV",
-  "versionCode": 301,
-  "versionName": "3.0.0",
+  "versionCode": 302,
+  "versionName": "3.0.1",
   "releaseNotes": "Existe uma nova atualização",
-  "changelog": "v3.0.0 Paleta de Cores Personalizavel + Menu Administrativo Protegido por PIN: 8 temas cinematograficos (Azul WDTECH, Vermelho Cinema, Verde Esmeralda, Dourado VIP, Roxo Neon, Rosa Magenta, Azul Safira e Grafite Apple TV) com pre-visualizacao ao vivo, novo icone de catraca 'Administrativo' unificando Perfil/Atualizar Lista/Atualizacoes e bloqueio completo dos dados do servidor e lista por PIN Administrativo personalizavel!",
-  "updatedAt": "2026-12-26T00:07:10Z",
-  "wgtSha256": "0ed85ca7a13dd9db7ffa72e8253c0d92ff909af9dd9e2083dbb889d43f1e6db0",
-  "otaBundleSha256": "009ea8e30f71c7af68a1b8ffcf366b46b269f95af0e757d356bd5f9cb3201abd",
+  "changelog": "v3.0.1 Correcao Imediata 'Carregando categorias do servidor' em Canais 4K/TV/Filmes/Series: Reset completo do estado de categoria ao reabrir o catalogo (fim definitivo da grade vazia ao voltar da Home ou apos trocar tema na Paleta de Cores) + failover mais rapido nas categorias!",
+  "updatedAt": "2026-12-26T00:25:34Z",
+  "wgtSha256": "2fc7bd0b21e595fc5b43d2752d2924ad502245c091e1a82724b44b8befc53beb",
+  "otaBundleSha256": "34745a78283aceacdfb6027ce9f39d265ed1aa10ab5b724b757fb942b6f4aed1",
   "otaBundleUrl": "https://raw.githubusercontent.com/denneritba/wdtech-tv/master/samsung-ota/bundle.json"
 }
