@@ -1,12 +1,12 @@
 {
   "platform": "samsung-tizen",
   "appId": "WDTechTV01.WDTECHTV",
-  "versionCode": 302,
-  "versionName": "3.0.1",
+  "versionCode": 303,
+  "versionName": "3.0.2",
   "releaseNotes": "Existe uma nova atualização",
-  "changelog": "v3.0.1 Correcao Imediata 'Carregando categorias do servidor' em Canais 4K/TV/Filmes/Series: Reset completo do estado de categoria ao reabrir o catalogo (fim definitivo da grade vazia ao voltar da Home ou apos trocar tema na Paleta de Cores) + failover mais rapido nas categorias!",
-  "updatedAt": "2026-12-26T00:25:34Z",
-  "wgtSha256": "2fc7bd0b21e595fc5b43d2752d2924ad502245c091e1a82724b44b8befc53beb",
-  "otaBundleSha256": "34745a78283aceacdfb6027ce9f39d265ed1aa10ab5b724b757fb942b6f4aed1",
+  "changelog": "v3.0.2 Atualizacao Automatica da Lista Oficial (Validade ate 23/01/2027 - 3 Telas): Migracao automatica do acesso anterior expirado (HTTP 404) para o novo acesso ativo em reservacactosprogresso.help / terrabrasilaquarela.boats sem precisar digitar nada na TV!",
+  "updatedAt": "2026-12-26T13:53:26Z",
+  "wgtSha256": "5b5c8abc3715d55a3d29ee65f5eea0329e89645c712a60acbbcc59da2197c088",
+  "otaBundleSha256": "a4abd715c417ab4d271c95f297d5b40a427aaf97a91bfaa6d0552e7b15efe9dd",
   "otaBundleUrl": "https://raw.githubusercontent.com/denneritba/wdtech-tv/master/samsung-ota/bundle.json"
 }
