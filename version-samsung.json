@@ -1,12 +1,12 @@
 {
   "platform": "samsung-tizen",
   "appId": "WDTechTV01.WDTECHTV",
-  "versionCode": 310,
-  "versionName": "3.1.0",
+  "versionCode": 311,
+  "versionName": "3.1.1",
   "releaseNotes": "Existe uma nova atualização",
-  "changelog": "v3.1.0 Novo Layout 3 Colunas TV Ao Vivo com Mini-Tela Ao Vivo (PiP 0ms por Hardware): Categorias numeradas com contador de canais e fixacao no topo (botao Amarelo), lista vertical ultra-rapida de 1 coluna, Mini-Tela Ao Vivo no canto direito (1o OK pre-visualiza, 2o OK expande para Tela Cheia em 0ms sem reconectar e VOLTAR encolhe de volta mantendo o canal tocando!), EPG rico abaixo do video e opcao de alternar layout no Administrativo!",
-  "updatedAt": "2026-12-26T14:32:00Z",
-  "wgtSha256": "f25a25f075910e5f31a5561fa49a59949bdc47193db3039cf25d5be969ba0730",
-  "otaBundleSha256": "eee986140fc681524d4f112d89624e7bb59dc2f29dc30c0eca42b7581002080b",
+  "changelog": "v3.1.1 Correcao definitiva da Mini-Tela Ao Vivo (PiP): eliminado o erro de faixas/imagem embaralhada e faixa preta no topo mantendo o plano <object av-player> fixo em 1920x1080, alinhando a Mini-Tela em multiplos exatos de 16px (1168,96,736x416), reaplicando o retangulo no estado READY antes do play() e substituindo icones coloridos quebrados por bolinhas CSS nitidas!",
+  "updatedAt": "2026-12-27T15:49:49Z",
+  "wgtSha256": "218064a3a777bdfce1571dcd843d951edc953c395a2728656061d2992127bbaf",
+  "otaBundleSha256": "172545e5cdcee0a358b1088ec99ceacdd775ad406a6603c4a0f0b2cd843f3879",
   "otaBundleUrl": "https://raw.githubusercontent.com/denneritba/wdtech-tv/master/samsung-ota/bundle.json"
 }
