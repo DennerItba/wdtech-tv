@@ -1,12 +1,12 @@
 {
   "platform": "samsung-tizen",
   "appId": "WDTechTV01.WDTECHTV",
-  "versionCode": 311,
-  "versionName": "3.1.1",
+  "versionCode": 320,
+  "versionName": "3.2.0",
   "releaseNotes": "Existe uma nova atualização",
-  "changelog": "v3.1.1 Correcao definitiva da Mini-Tela Ao Vivo (PiP): eliminado o erro de faixas/imagem embaralhada e faixa preta no topo mantendo o plano <object av-player> fixo em 1920x1080, alinhando a Mini-Tela em multiplos exatos de 16px (1168,96,736x416), reaplicando o retangulo no estado READY antes do play() e substituindo icones coloridos quebrados por bolinhas CSS nitidas!",
-  "updatedAt": "2026-12-27T15:49:49Z",
-  "wgtSha256": "218064a3a777bdfce1571dcd843d951edc953c395a2728656061d2992127bbaf",
-  "otaBundleSha256": "172545e5cdcee0a358b1088ec99ceacdd775ad406a6603c4a0f0b2cd843f3879",
+  "changelog": "v3.2.0 Melhoria Real de Imagem & Qualidade Inteligente: Detector de Resolucao Real (mostra o selo verdadeiro 4K/1080p/720p/SD + codec/bitrate no player e na Mini-Tela), prioridade automatica para streams FHD/1080p reais (evitando canais HD falsos em 432p), STARTBITRATE=HIGHEST no AVPlay para maximo detalhe no upscaler Crystal 4K da TV e controle Auto-Qualidade Maxima no menu do player!",
+  "updatedAt": "2026-12-29T14:10:23Z",
+  "wgtSha256": "e4e5fcc2ad143feed380ca259ffcf9c80d700c1e9b98c05d9b098d33544acd4d",
+  "otaBundleSha256": "d68487f6aec5a78382844fedd7c3787974a0a9b440b42e8d4ef5c4ac98e55659",
   "otaBundleUrl": "https://raw.githubusercontent.com/denneritba/wdtech-tv/master/samsung-ota/bundle.json"
 }
