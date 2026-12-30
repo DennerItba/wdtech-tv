@@ -1,6 +1,6 @@
 {
-  "versionCode": 95,
-  "versionName": "4.0.0",
-  "releaseNotes": "WDTECH TV v4.0.0 Cinema: Novo layout estilo Netflix/Apple TV+ (igual a Samsung), 8 paletas de cores, Administrativo protegido por PIN, Busca Global Unificada com teclado na tela, TV Ao Vivo 3 Colunas PiP/Grade (1o OK previa / 2o OK tela cheia), abertura animada orbital, Mini-Guia tematico, card Proximo Episodio em 10s + GPU AMD FidelityFX CAS.",
-  "apkUrl": "https://github.com/denneritba/wdtech-tv/releases/download/v4.0.0/wdtechtv.apk"
+  "versionCode": 96,
+  "versionName": "4.1.0",
+  "releaseNotes": "WDTECH TV v4.1.0 (Padrao Profissional 1:1 Samsung): Removida imagem antiga de controle/canais da abertura e do banner; novo Splash identico a Samsung; escala perfeita 960x540dp com margem segura anti-corte (overscan) em todas as TVs e TV Boxes; Home Cinema com rail 168dp, Hero full-bleed e pilulas de canais; Topbar unificada Samsung em TV Ao Vivo e Filmes/Series; modais redimensionados sem cortes.",
+  "apkUrl": "https://github.com/denneritba/wdtech-tv/releases/download/v4.1.0/wdtechtv.apk"
 }
