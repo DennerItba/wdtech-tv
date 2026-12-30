@@ -1,6 +1,6 @@
 {
-  "versionCode": 97,
-  "versionName": "4.1.1",
-  "releaseNotes": "WDTECH TV v4.1.1: Removidos todos os canais/categorias internacionais (Espanha, EUA/USA, Paraguai, Italia, Bolivia, Africa, Portugal, Prime Video Canais, 24H Shows e YouTube) ficando identico a versao Samsung; novo motor EPG 1:1 igual a Samsung com consulta ao vivo multi-servidor (get_short_epg), deduplicacao XMLTV, hidratacao automatica da lista de canais e grade brasileira real com 15 faixas por emissora.",
-  "apkUrl": "https://github.com/denneritba/wdtech-tv/releases/download/v4.1.1/wdtechtv.apk"
+  "versionCode": 98,
+  "versionName": "4.1.2",
+  "releaseNotes": "WDTECH TV v4.1.2 (Blindagem Anti-Quedas): Corrigidas quedas ciclicas 'Canal Temporariamente Indisponivel': decodificacao 100% hardware zero-copy por padrao (CAS opcional com auto-protecao), prioridade HLS (.m3u8) com 8 retries por segmento + failover automatico para canais gemeos (FHD -> HD), liberacao total do decoder/socket do preview PiP ao abrir tela cheia, DNS dinamico sem IP fixo travado, remocao do cabecalho Icy-MetaData e auto-reconexao em 8s.",
+  "apkUrl": "https://github.com/denneritba/wdtech-tv/releases/download/v4.1.2/wdtechtv.apk"
 }
