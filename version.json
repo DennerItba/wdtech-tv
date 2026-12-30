@@ -1,6 +1,6 @@
 {
-  "versionCode": 96,
-  "versionName": "4.1.0",
-  "releaseNotes": "WDTECH TV v4.1.0 (Padrao Profissional 1:1 Samsung): Removida imagem antiga de controle/canais da abertura e do banner; novo Splash identico a Samsung; escala perfeita 960x540dp com margem segura anti-corte (overscan) em todas as TVs e TV Boxes; Home Cinema com rail 168dp, Hero full-bleed e pilulas de canais; Topbar unificada Samsung em TV Ao Vivo e Filmes/Series; modais redimensionados sem cortes.",
-  "apkUrl": "https://github.com/denneritba/wdtech-tv/releases/download/v4.1.0/wdtechtv.apk"
+  "versionCode": 97,
+  "versionName": "4.1.1",
+  "releaseNotes": "WDTECH TV v4.1.1: Removidos todos os canais/categorias internacionais (Espanha, EUA/USA, Paraguai, Italia, Bolivia, Africa, Portugal, Prime Video Canais, 24H Shows e YouTube) ficando identico a versao Samsung; novo motor EPG 1:1 igual a Samsung com consulta ao vivo multi-servidor (get_short_epg), deduplicacao XMLTV, hidratacao automatica da lista de canais e grade brasileira real com 15 faixas por emissora.",
+  "apkUrl": "https://github.com/denneritba/wdtech-tv/releases/download/v4.1.1/wdtechtv.apk"
 }
