@@ -1,6 +1,6 @@
 {
-  "versionCode": 98,
-  "versionName": "4.1.2",
-  "releaseNotes": "WDTECH TV v4.1.2 (Blindagem Anti-Quedas): Corrigidas quedas ciclicas 'Canal Temporariamente Indisponivel': decodificacao 100% hardware zero-copy por padrao (CAS opcional com auto-protecao), prioridade HLS (.m3u8) com 8 retries por segmento + failover automatico para canais gemeos (FHD -> HD), liberacao total do decoder/socket do preview PiP ao abrir tela cheia, DNS dinamico sem IP fixo travado, remocao do cabecalho Icy-MetaData e auto-reconexao em 8s.",
-  "apkUrl": "https://github.com/denneritba/wdtech-tv/releases/download/v4.1.2/wdtechtv.apk"
+  "versionCode": 99,
+  "versionName": "4.1.3",
+  "releaseNotes": "WDTECH TV v4.1.3: Substituida 100% a logo antiga (hexagono) do launcher Android TV / Duosat pela nova logo oficial atual (circular neon WDTECH) com novo banner Leanback xhdpi/xxhdpi/xxxhdpi (wdtech_tv_banner) e icones adaptativos mipmap para limpar o cache do menu da TV automaticamente.",
+  "apkUrl": "https://github.com/denneritba/wdtech-tv/releases/download/v4.1.3/wdtechtv.apk"
 }
